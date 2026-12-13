@@ -24,7 +24,7 @@ class ActionReportTests(unittest.TestCase):
         self.assertLess(titles.index("Subir Moodle y Botones a 4.5"),
                         titles.index("Quedar en una configuración con soporte"))
         self.assertIn("Boost", report["steps"][2]["detail"])
-        self.assertEqual("https://docs.moodle.org/503/en/Site_backup", report["steps"][0]["source_url"])
+        self.assertEqual("https://docs.moodle.org/all/es/Respaldo_del_sitio", report["steps"][0]["source_url"])
         normalized = normalize_initial_inventory(inventory)
         normalized_moodle = next(item for item in normalized["components"] if item["product_key"] == "moodle")
         normalized_report = build_action_report(normalized, php, moodle, normalized_moodle["id"], include_ai=True)
@@ -38,6 +38,6 @@ class ActionReportTests(unittest.TestCase):
     def test_intermediate_step_keeps_current_buttons_and_links_backup(self):
         inventory = json.loads((ROOT / "data/samples/demo_infra.json").read_text())
         report = build_intermediate_report(inventory, "moodle-demo", "4.1.22")
-        self.assertEqual("https://docs.moodle.org/503/en/Site_backup", report["steps"][0]["source_url"])
+        self.assertEqual("https://docs.moodle.org/all/es/Respaldo_del_sitio", report["steps"][0]["source_url"])
         self.assertIn("Botones actual", report["steps"][-2]["detail"])
         self.assertIn("no recibe correcciones de seguridad", report["steps"][-1]["detail"])

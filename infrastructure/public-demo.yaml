@@ -94,6 +94,13 @@ Resources:
       RouteKey: 'GET /demo/wp-mail-smtp-version'
       Target: !Sub 'integrations/${DemoIntegration}'
       AuthorizationType: NONE
+  GetDemoWordPressVersionsRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /demo/wordpress-versions'
+      Target: !Sub 'integrations/${DemoIntegration}'
+      AuthorizationType: NONE
   SimulateDemoRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:

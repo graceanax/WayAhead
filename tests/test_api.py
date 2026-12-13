@@ -111,6 +111,21 @@ class ApiTests(unittest.TestCase):
         self.assertEqual("no-store", response["headers"]["Cache-Control"])
         return response["statusCode"], json.loads(response["body"])
 
+    def test_private_combination_covers_operating_system_and_backup(self):
+        sample = json.loads((ROOT / "data/samples/demo_infra.json").read_text())
+        status, imported = self.call(event("POST /v1/inventory/import", "user-a", {
+            "expected_revision": 0, "inventory": sample}))
+        self.assertEqual(201, status)
+        ids = {item["name"]: item["id"] for item in imported["inventory"]["components"]
+               if item["server_id"] == imported["inventory"]["servers"][0]["id"]}
+        status, result = self.call(event("POST /v1/simulations", "user-a", {
+            "component_id": ids["Moodle"], "target_version": "4.5.17",
+            "drafts": [{"component_id": ids["Ubuntu"], "version": "24.04 LTS"}]}))
+        self.assertEqual(200, status)
+        self.assertTrue(any(i["component_id"] == ids["Ubuntu"] for i in result["unknowns"]))
+        self.assertEqual("Ubuntu Server", result["action_report"]["steps"][0]["guides"][0]["label"])
+        self.assertEqual(imported["inventory"], self.call(event("GET /v1/inventory", "user-a"))[1]["inventory"])
+
     def test_anonymous_request_cannot_read_database(self):
         status, _ = self.call(event("GET /v1/inventory"))
         self.assertEqual(401, status)

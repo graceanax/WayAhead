@@ -10,18 +10,41 @@ MOODLE_45 = "https://moodledev.io/general/releases/4.5"
 BOTONES = "https://marketplace.moodle.com/plugins/format_buttons/versions"
 EDUMY = "https://trovelearning.com/edumy"
 BOOST = "https://docs.moodle.org/503/en/Boost_theme"
-MOODLE_BACKUP = "https://docs.moodle.org/503/en/Site_backup"
+MOODLE_BACKUP = "https://docs.moodle.org/all/es/Respaldo_del_sitio"
 PHP_EOL = "https://www.php.net/eol.php"
 AI_RESEARCH_PATH = Path(__file__).resolve().parents[2] / "data/research/demo_moodle45_ai.json"
+
+def backup_step(inventory, component_id, changes=()):
+    """Incluye las guías de los sistemas afectados, también en cambios compartidos."""
+    selected = {component_id, *(change["component_id"] for change in changes)}
+    components = inventory["components"]
+    targets = [item for item in components if item["id"] in selected]
+    systems = {sid for item in targets for sid in item["system_ids"]}
+    servers = {item["server_id"] for item in targets if item.get("component_type") == "os"}
+    linked = [item for item in components if item.get("server_id") in servers
+              or systems.intersection(item["system_ids"])]
+    guides = []
+    if any(item.get("component_type") == "os" and "ubuntu" in item["name"].lower() for item in targets):
+        guides.append(("Ubuntu Server", "https://ubuntu.com/server/docs/how-to/backups/"))
+    products = {item.get("product_key") for item in linked}
+    if "moodle" in products:
+        guides.append(("Moodle", MOODLE_BACKUP))
+    if "wordpress" in products:
+        guides.append(("WordPress", "https://developer.wordpress.org/advanced-administration/security/backup/"))
+    if not guides or "moodle" in products:
+        guides.append(("INCIBE · PDF", "https://www.incibe.es/sites/default/files/contenidos/guias/guia-copias-de-seguridad.pdf"))
+    return {"title": "Hacer un respaldo completo y verificarlo",
+            "detail": "Respaldar archivos, bases de datos y configuración de las aplicaciones afectadas. "
+                      "Restaurar la copia en un entorno de prueba y comprobar que funciona antes de cambiar versiones.",
+            "source_url": guides[0][1], "source_label": "Cómo hacer el respaldo",
+            "guides": [{"label": name, "url": url} for name, url in guides]}
+
 
 def build_combination_report(inventory, component_id, target_version, changes):
     """Explica cómo probar una combinación propuesta sin darla por aprobada."""
     target = next(item for item in inventory["components"] if item["id"] == component_id)
     is_moodle = target.get("product_key") == "moodle"
-    backup = MOODLE_BACKUP if is_moodle else "https://developer.wordpress.org/advanced-administration/security/backup/"
-    steps = [{"title": "Guardar una copia completa", "detail": (
-        "Respaldar archivos y base de datos. Hacer las pruebas en una copia del sitio, no en producción."),
-        "source_url": backup, "source_label": "Cómo hacer el respaldo"}]
+    steps = [backup_step(inventory, component_id, changes)]
     if is_moodle and version_branch(target["version"]) == "4.0" and version_branch(target_version) == "4.5":
         steps.append({"title": "Probar primero Moodle 4.1", "detail": (
             "Desde Moodle " + target["version"] +
@@ -73,10 +96,7 @@ def build_action_report(inventory, php_catalog, moodle_catalog, component_id=Non
     edumy = names.get("edumy")
     botones = names.get("botones")
     steps = [
-        {"title": "Guardar una copia y probar allí", "detail": (
-            "Respaldar base de datos, archivos y configuración. Comprobar que la copia se puede restaurar "
-            "y hacer toda la ruta primero en esa copia."),
-         "source_url": MOODLE_BACKUP, "source_label": "Cómo hacer el respaldo"},
+        backup_step(inventory, moodle["id"]),
         {"title": "Subir primero a Moodle 4.1", "detail": (
             "Actualizar Moodle " + moodle["version"] + " a Moodle 4.1.22 en la copia. "
             "PHP " + php["version"] + " y Botones " + (botones["version"] if botones else "actual")
@@ -143,10 +163,7 @@ def build_intermediate_report(inventory, component_id, target_version):
     edumy = linked.get("edumy")
     botones = linked.get("botones")
     steps = [
-        {"title": "Guardar una copia y probar allí", "detail": (
-            "Guardar base de datos, archivos del campus y código de Moodle. "
-            "Comprobar que la copia se puede restaurar antes de cambiar versiones."),
-         "source_url": MOODLE_BACKUP, "source_label": "Cómo hacer el respaldo"},
+        backup_step(inventory, moodle["id"]),
     ]
     if edumy:
         steps.append({"title": "Revisar el tema en la copia", "detail": (

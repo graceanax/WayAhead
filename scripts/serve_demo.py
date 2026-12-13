@@ -1,14 +1,25 @@
 """Muestra una demo local que solo usa datos ficticios."""
 import json
+from datetime import date
+from backend.services.alerts import build_support_alerts
+from backend.services.demo import get_demo_inventory
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from backend.services.demo import get_demo_inventory, simulate_demo
+from backend.handlers.demo import handle_request, MAX_BODY_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
 FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/private.html": ("private.html", "text/html; charset=utf-8"),
+    "/private-config.js": ("private-config.js", "text/javascript; charset=utf-8"),
+    "/private.bundle.js": ("private.bundle.js", "text/javascript; charset=utf-8"),
+    "/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8"),
+    "/preview.js": ("preview.js", "text/javascript; charset=utf-8"),
+    "/inventory-template.csv": ("inventory-template.csv", "text/csv; charset=utf-8"),
+    "/impact.js": ("impact.js", "text/javascript; charset=utf-8"),
+    "/inventory-view.js": ("inventory-view.js", "text/javascript; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/config.js": ("config.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
@@ -34,8 +45,18 @@ class DemoHandler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(value, ensure_ascii=False).encode("utf-8"))
 
     def do_GET(self):
-        if self.path == "/demo/inventory":
-            self._json(200, get_demo_inventory())
+        if self.path == "/preview":
+            page = (FRONTEND / "private.html").read_text(encoding="utf-8")
+            page = page.replace('src="/private.bundle.js" defer', 'src="/preview.js" type="module"')
+            self._send(200, page.encode(), "text/html; charset=utf-8")
+        elif self.path == "/preview/alerts":
+            catalog = json.loads((ROOT / "data/catalogs/php_support.json").read_text())
+            result = build_support_alerts(get_demo_inventory(), catalog, date.today())
+            result["catalog"] = {"consulted_on": catalog["products"][0]["consulted_on"]}
+            self._json(200, result)
+        elif self.path.startswith("/demo/"):
+            response = handle_request({"routeKey": "GET " + self.path})
+            self._send(response["statusCode"], response["body"].encode())
         elif self.path in FILES:
             name, content_type = FILES[self.path]
             self._send(200, (FRONTEND / name).read_bytes(), content_type)
@@ -50,16 +71,14 @@ class DemoHandler(BaseHTTPRequestHandler):
             if self.headers.get_content_type() != "application/json":
                 raise ValueError("Se requiere JSON")
             size = int(self.headers.get("Content-Length", "0"))
-            if size < 1 or size > 1024:
+            if size < 1 or size > MAX_BODY_BYTES:
                 raise ValueError("Solicitud inválida o demasiado grande")
-            data = json.loads(self.rfile.read(size).decode("utf-8"))
-            if not isinstance(data, dict) or set(data) != {"component_id", "target_version"}:
-                raise ValueError("Solicitud inválida")
-            result = simulate_demo(data["component_id"], data["target_version"])
-        except (ValueError, TypeError, UnicodeError, RecursionError):
-            self._json(422, {"error": "Revisa el componente y la versión solicitada"})
+            body = self.rfile.read(size).decode("utf-8")
+        except ValueError:
+            self._json(400, {"error": "Solicitud inválida"})
             return
-        self._json(200, result)
+        response = handle_request({"routeKey": "POST /demo/simulate", "body": body})
+        self._send(response["statusCode"], response["body"].encode())
 
     def log_message(self, format, *args):
         print("Demo local:", format % args)

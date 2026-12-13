@@ -92,6 +92,16 @@ class DemoTests(unittest.TestCase):
         self.assertGreaterEqual(len(newer["blockers"]), 4)
         self.assertNotIn("action_report", newer)
 
+    def test_moodle_reports_pass_and_block_for_mariadb_floor(self):
+        for version, expected in [("10.6.6", "blocked"), ("10.6.7", "pass")]:
+            response = handle_request({"routeKey": "POST /demo/simulate", "body": json.dumps({
+                "component_id": "moodle-demo", "target_version": "4.5.17",
+                "drafts": [{"component_id": "mariadb-demo", "version": version}]})})
+            result = json.loads(response["body"])
+            row = next(r for r in result["compatibility"] if r["component_id"] == "mariadb-demo")
+            self.assertEqual(expected, row["status"])
+            self.assertFalse(any(u["component_id"] == "mariadb-demo" for u in result["unknowns"]))
+
     def test_combined_versions_are_checked_without_changing_inventory(self):
         before = get_demo_inventory()
         request = {"routeKey": "POST /demo/simulate", "body": json.dumps({
@@ -112,6 +122,49 @@ class DemoTests(unittest.TestCase):
         request["body"] = json.dumps({"component_id": "moodle-demo", "target_version": "4.5.17",
                                       "drafts": [{"component_id": "php-shop", "version": "8.3.37"}]})
         self.assertEqual(422, handle_request(request)["statusCode"])
+
+    @patch("backend.services.wordpress_plugin.wordpress_catalog", return_value={"releases": []})
+    def test_backup_is_first_for_every_demo_component(self, catalog):
+        for item in get_demo_inventory()["components"]:
+            with self.subTest(component=item["name"]):
+                version = {"Moodle": "4.5.17", "PHP": "8.2.36", "WP Mail SMTP": "4.11.0"}.get(item["name"], "9.0")
+                response = handle_request({"routeKey": "POST /demo/simulate", "body": json.dumps({
+                    "component_id": item["id"], "target_version": version})})
+                self.assertEqual(200, response["statusCode"])
+                result = json.loads(response["body"])
+                first = (result.get("action_report") or {}).get("steps", result["actions"])[0]
+                self.assertEqual("Cómo hacer el respaldo", first["source_label"])
+                self.assertIn("restaur", first["detail"].lower())
+                self.assertTrue(first["source_url"].startswith("https://"))
+                if item["component_type"] == "os":
+                    self.assertEqual("Ubuntu Server", first["guides"][0]["label"])
+                    self.assertGreaterEqual(len(first["guides"]), 2)
+
+    def test_os_change_covers_all_apps_even_without_explicit_dependencies(self):
+        inventory = get_demo_inventory()
+        inventory["systems"].append({"id": "second", "alias": "Portal", "server_id": "server-shop"})
+        with patch("backend.handlers.demo.get_demo_inventory", return_value=inventory):
+            response = handle_request({"routeKey": "POST /demo/simulate", "body": json.dumps({
+                "component_id": "ubuntu-shop", "target_version": "26.04 LTS"})})
+        result = json.loads(response["body"])
+        self.assertEqual("unknown", result["result"])
+        self.assertCountEqual(["Portal", "Tienda WordPress"], result["scope"]["affected_system_aliases"])
+        self.assertEqual(2, len(result["unknowns"]))
+        self.assertIn("MariaDB", result["unknowns"][0]["reason"])
+        self.assertFalse(result["inventory_modified"])
+
+    def test_os_and_application_use_proposed_versions(self):
+        before = get_demo_inventory()
+        response = handle_request({"routeKey": "POST /demo/simulate", "body": json.dumps({
+            "component_id": "moodle-demo", "target_version": "4.5.17",
+            "drafts": [{"component_id": "ubuntu-demo", "version": "24.04 LTS"},
+                       {"component_id": "php-demo", "version": "8.3.37"}]})})
+        result = json.loads(response["body"])
+        self.assertEqual("blocked", result["result"])
+        os_notice = next(i for i in result["unknowns"] if i["component_id"] == "ubuntu-demo")
+        self.assertIn("24.04 LTS", os_notice["reason"])
+        self.assertIn("PHP 8.3.37", os_notice["reason"])
+        self.assertEqual(before, get_demo_inventory())
 
     def test_smtp_update_is_scoped_to_wordpress_server(self):
         release = json.loads(handle_request({"routeKey": "GET /demo/wp-mail-smtp-version"})["body"])

@@ -1,202 +1,320 @@
-const inventoryList = document.querySelector("#inventory");
-const componentSelect = document.querySelector("#component");
-const versionInput = document.querySelector("#version");
-const phpVersion = document.querySelector("#php-version");
-const versionSource = document.querySelector("#version-source");
-const moodleVersion = document.querySelector("#moodle-version");
-const moodleSource = document.querySelector("#moodle-version-source");
-const smtpVersion = document.querySelector("#smtp-version");
-const smtpSource = document.querySelector("#smtp-version-source");
-const form = document.querySelector("#simulation-form");
-const resultBox = document.querySelector("#result");
-const planBox = document.querySelector("#plan-result");
-const scenarioBox = document.querySelector("#scenario-editor");
-const apiBase = window.WAY_AHEAD_DEMO_API_BASE || "";
-let inventory;
-let selectedServerId;
-let scenarioEditor;
+"use strict";
 
-function setVersionMode() {
-  const selected = inventory?.components.find((item) => item.id === componentSelect.value);
-  const isPhp = selected?.product_key === "php";
-  const isMoodle = selected?.product_key === "moodle";
-  const isSmtp = selected?.name === "WP Mail SMTP" && selected?.component_type === "plugin";
-  phpVersion.hidden = !isPhp;
-  phpVersion.required = isPhp;
-  versionSource.hidden = !isPhp;
-  document.querySelector("#php-version-label").hidden = !isPhp;
-  moodleVersion.hidden = !isMoodle;
-  moodleVersion.required = isMoodle;
-  moodleSource.hidden = !isMoodle;
-  document.querySelector("#moodle-version-label").hidden = !isMoodle;
-  smtpVersion.hidden = !isSmtp;
-  smtpVersion.required = isSmtp;
-  smtpSource.hidden = !isSmtp;
-  document.querySelector("#smtp-version-label").hidden = !isSmtp;
-  versionInput.hidden = isPhp || isMoodle || isSmtp;
-  versionInput.required = !isPhp && !isMoodle && !isSmtp;
-  document.querySelector("#manual-version-label").hidden = isPhp || isMoodle || isSmtp;
-  form.querySelector("button").disabled = !componentSelect.options.length || (isPhp && phpVersion.disabled) || (isMoodle && moodleVersion.disabled) || (isSmtp && smtpVersion.disabled);
-}
+window.createSimulator = function createSimulator(apiRequest) {
+  const form = document.querySelector("#simulation-form");
+  const server = document.querySelector("#server");
+  const apps = document.querySelector("#apps");
+  const components = document.querySelector("#components");
+  const os = document.querySelector("#os");
+  const statusLine = document.querySelector("#status");
+  const analysis = document.querySelector("#analysis");
+  const submit = form.querySelector("[type=submit]");
+  const reset = form.querySelector("[type=reset]");
+  const apiBase = window.WAY_AHEAD_DEMO_API_BASE || "";
+  const catalogs = new Map();
+  const fields = new Map();
+  let inventory;
+  let activeApp;
+  let busy = false;
 
-async function loadSmtpVersion() {
-  try {
-    const response = await fetch(`${apiBase}/demo/wp-mail-smtp-version`, { cache: "no-store" });
-    if (!response.ok) throw new Error("Fuente no disponible");
-    const release = await response.json();
-    const option = document.createElement("option");
-    option.value = release.version;
-    option.textContent = `WP Mail SMTP ${release.version}`;
-    smtpVersion.replaceChildren(option);
-    smtpVersion.disabled = false;
-    const link = element("a", "", "Ver ficha oficial");
-    link.href = release.source_url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    smtpSource.replaceChildren(document.createTextNode(`Consultado el ${release.consulted_on}. Se revisarán WordPress y PHP. `), link);
-  } catch {
-    smtpVersion.disabled = true;
-    smtpSource.textContent = "No se pudo consultar WordPress.org. Intenta recargar la página.";
+  function node(tag, text, className) {
+    const item = document.createElement(tag);
+    if (text) item.textContent = text;
+    if (className) item.className = className;
+    return item;
   }
-  setVersionMode();
-}
 
-async function loadMoodleVersions() {
-  try {
-    const response = await fetch(`${apiBase}/demo/moodle-versions`, { cache: "no-store" });
-    if (!response.ok) throw new Error("Fuente no disponible");
-    const catalog = await response.json();
-    moodleVersion.replaceChildren();
-    for (const release of catalog.releases) {
-      const option = document.createElement("option");
-      option.value = release.version;
-      option.textContent = `Moodle ${release.version}${release.status === "legacy" ? " · sin soporte; paso temporal" :
-        ["4.5", "5.3"].includes(release.branch) ? " · LTS" : ""}`;
-      moodleVersion.append(option);
+  let nextRequest = 0;
+  async function request(path, options = {}) {
+    if (apiRequest) return apiRequest(path, options);
+    // La API pública admite una solicitud por segundo y ráfagas de tres.
+    // Solo reintentamos lecturas y simulaciones sin persistencia.
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    let response;
+    for (const delay of [0, 2200, 3400]) {
+      if (delay && path === "simulate") submit.textContent = "Reintentando…";
+      const start = Math.max(nextRequest, Date.now() + delay);
+      nextRequest = start + (path === "simulate" ? 2100 : 600);
+      await wait(Math.max(0, start - Date.now()));
+      try {
+        response = await fetch(apiBase + "/demo/" + path, options);
+        if (response.status !== 429) break;
+      } catch (error) {
+        // Chrome puede ocultar el 429 si se limitó la solicitud OPTIONS.
+        if (!(error instanceof TypeError) || delay === 3400) throw new Error("No se pudo conectar con la demo. Inténtalo de nuevo.");
+      }
     }
-    moodleVersion.value = catalog.releases.find((release) => release.branch === "4.5")?.version || catalog.releases[0]?.version || "";
-    moodleVersion.disabled = !catalog.releases.length;
-    const link = element("a", "", "Ver publicación de Moodle");
-    link.href = catalog.source_url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    moodleSource.replaceChildren(document.createTextNode(`Consultado el ${catalog.consulted_on}. Incluye versiones intermedias sin soporte para ensayar la ruta; una versión publicada puede no ser compatible. `), link);
-  } catch {
-    moodleVersion.disabled = true;
-    moodleSource.textContent = "No se pudo consultar Moodle. Intenta recargar la página.";
+    if (response.status === 429) throw new Error("Espera unos segundos y vuelve a intentarlo.");
+    if (!response.ok) throw new Error(response.status === 422 ?
+      "Revisa las versiones propuestas y vuelve a probar." : "No se pudo consultar la fuente. Vuelve a intentarlo.");
+    return response.json();
   }
-  setVersionMode();
-}
 
-async function loadVersions() {
-  try {
-    const response = await fetch(`${apiBase}/demo/versions`, { cache: "no-store" });
-    if (!response.ok) throw new Error("Fuente no disponible");
-    const catalog = await response.json();
-    phpVersion.replaceChildren();
-    for (const release of catalog.releases) {
-      const option = document.createElement("option");
-      option.value = release.version;
-      option.textContent = `PHP ${release.version} · publicada ${release.published_on}`;
-      phpVersion.append(option);
+  function catalogKey(item) {
+    if (item.component_type === "plugin" && ["WooCommerce", "Wordfence", "Elementor", "WP Mail SMTP"].includes(item.name)) {
+      return item.name;
     }
-    phpVersion.disabled = !catalog.releases.length;
-    const link = element("a", "", "Ver versiones en php.net");
-    link.href = catalog.source_url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    versionSource.replaceChildren(document.createTextNode(`Consultado el ${catalog.consulted_on}. Publicada no significa compatible. `), link);
-  } catch {
-    phpVersion.disabled = true;
-    versionSource.textContent = "No se pudo consultar php.net. Intenta recargar la página.";
+    return item.product_key === "wordpress" ? "WordPress" : item.product_key;
   }
-  setVersionMode();
-}
 
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  node.className = className;
-  node.textContent = text;
-  return node;
-}
-
-function showInventory(data) {
-  inventory = data;
-  selectedServerId = data.servers[0]?.id;
-  showSelectedServer();
-  document.querySelector("#component-count").textContent = `${data.servers.length} servidores · ${data.systems.length} aplicaciones`;
-}
-
-function showSelectedServer() {
-  if (!inventory) return;
-  window.renderWayAheadInventory(inventoryList, inventory, selectedServerId, (serverId) => {
-    selectedServerId = serverId;
-    showSelectedServer();
-  }, (component) => scenarioEditor?.add(component));
-  componentSelect.replaceChildren();
-  const demoChoices = inventory.components.filter((item) => item.server_id === selectedServerId &&
-    (item.product_key === "moodle" || (item.product_key === "php" && item.server_id === "server-demo") || item.name === "WP Mail SMTP"));
-  for (const component of demoChoices) {
-    const option = document.createElement("option");
-    option.value = component.id;
-    const applications = inventory.systems.filter((item) => component.system_ids.includes(item.id)).map((item) => item.alias);
-    option.textContent = `${component.name} ${component.version} · ${applications.join(", ")}`;
-    componentSelect.append(option);
+  function fillOptions({ item, select }) {
+    const key = catalogKey(item);
+    const wp = ["WordPress", "WooCommerce", "Wordfence", "Elementor", "WP Mail SMTP"].includes(key);
+    const catalog = catalogs.get(wp ? "wordpress" : key);
+    const value = select.value || item.version;
+    select.replaceChildren(new Option(item.version, item.version));
+    const add = (version, label = version) => {
+      if (version !== item.version) select.add(new Option(label, version));
+    };
+    if (wp) {
+      const latest = catalog?.releases.find(entry => entry.name === key);
+      const name = select.closest(".version-row").querySelector(".component-name");
+      name.querySelector(".wp-meta")?.remove();
+      const info = node(latest ? "a" : "small", "", "wp-meta");
+      if (latest) {
+        const same = latest.version === item.version;
+        const newer = latest.version.localeCompare(item.version, "en", { numeric: true }) > 0;
+        info.textContent = same ? "Al día ↗" : "Última: " + latest.version + " ↗";
+        info.classList.toggle("available", newer);
+        info.href = latest.source_url;
+        info.target = "_blank";
+        info.rel = "noopener noreferrer";
+        info.title = "WordPress.org · " + latest.consulted_on + " · PHP " + latest.requires_php + "+" +
+          (latest.tested ? " · Probado hasta WordPress " + latest.tested : "");
+        if (same) select.options[0].text = item.version + " · Última";
+        else if (newer || key !== "WP Mail SMTP") add(latest.version, latest.version + " · Última");
+      } else {
+        info.textContent = catalog === undefined ? "Consultando…" : "Sin datos oficiales";
+      }
+      name.append(info);
+      if (key !== "WP Mail SMTP") add("custom", "Otra versión…");
+      select.disabled = select.options.length === 1;
+    } else if (["php", "moodle"].includes(key)) {
+      for (const release of catalog?.releases || []) {
+        add(release.version, release.version + (release.status === "legacy" ? " · sin soporte" : ""));
+      }
+      select.disabled = !catalog?.releases.length;
+      const release = catalog?.releases?.[0];
+      const source = catalog?.source_url || release?.source_url;
+      if (source?.startsWith("https:") && !select.closest(".version-row").querySelector("a")) {
+        const link = node("a", " ↗");
+        link.href = source;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.title = "Ver versiones oficiales de " + item.name;
+        link.setAttribute("aria-label", link.title);
+        select.closest(".version-row").querySelector("label").after(link);
+      }
+      if (select.disabled) select.options[0].text = catalog === null ? "Sin catálogo" : "Consultando…";
+    } else if (item.name === "Botones") {
+      add("4.5", "4.5 · edición 2025110405");
+    } else {
+      const examples = { Ubuntu: ["22.04.5 LTS", "24.04 LTS", "26.04 LTS"], MariaDB: ["10.6.22", "10.11.15", "11.4.0"] };
+      for (const version of examples[item.name] || []) add(version);
+      add("custom", "Otra versión…");
+    }
+    select.value = value;
   }
-  const initial = inventory.components.find((item) => item.server_id === selectedServerId &&
-    (item.product_key === "moodle" || item.name === "WP Mail SMTP"));
-  if (initial) componentSelect.value = initial.id;
-  scenarioEditor = window.createWayAheadScenarioEditor(scenarioBox, inventory, componentSelect, phpVersion);
-  document.querySelector("#plan-section").hidden = true;
-  resultBox.className = "result empty";
-  resultBox.textContent = "Selecciona un componente y ejecuta la simulación.";
-  setVersionMode();
-}
 
-function showResult(data) {
-  window.renderWayAheadImpact(resultBox, data, planBox);
-  document.querySelector("#plan-section").hidden = false;
-  document.querySelector("#impact-section").scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-async function loadInventory() {
-  try {
-    const response = await fetch(`${apiBase}/demo/inventory`, { cache: "no-store" });
-    if (!response.ok) throw new Error("No se pudo cargar el ejemplo");
-    showInventory(await response.json());
-    await loadVersions();
-    await loadMoodleVersions();
-    await loadSmtpVersion();
-  } catch {
-    inventoryList.textContent = "No se pudo cargar el ejemplo. Intenta recargar la página.";
-    form.querySelector("button").disabled = true;
-  }
-}
-
-componentSelect.addEventListener("change", () => { setVersionMode(); scenarioEditor?.refresh(); });
-
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!inventory) return;
-  const button = form.querySelector("button");
-  button.disabled = true;
-  resultBox.className = "result empty";
-  resultBox.textContent = "Calculando impacto…";
-  try {
-    const response = await fetch(`${apiBase}/demo/simulate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ component_id: componentSelect.value, target_version: !phpVersion.hidden ? phpVersion.value : !moodleVersion.hidden ? moodleVersion.value : !smtpVersion.hidden ? smtpVersion.value : versionInput.value.trim(), drafts: scenarioEditor?.changes() || [] }),
-      cache: "no-store",
+  function versionRow(item) {
+    const row = node("div", "", "version-grid version-row");
+    const title = node("label", item.name);
+    const select = node("select");
+    select.id = "version-" + item.id;
+    title.htmlFor = select.id;
+    select.setAttribute("aria-label", "Versión propuesta de " + item.name);
+    const installed = node("span", item.version, "installed");
+    installed.setAttribute("aria-label", "Versión instalada " + item.version);
+    installed.id = "installed-" + item.id;
+    select.setAttribute("aria-describedby", installed.id);
+    const custom = node("input");
+    custom.hidden = custom.disabled = true;
+    custom.maxLength = 64;
+    custom.placeholder = "Nueva versión";
+    custom.setAttribute("aria-label", "Otra versión de " + item.name);
+    if (item.product_key) {
+      custom.pattern = "[0-9]+[.][0-9]+([.][0-9]+)?";
+      custom.title = "Usa una versión numérica, por ejemplo 10.11.15";
+    }
+    const controls = node("div", "", "version-controls");
+    controls.append(select, custom);
+    const name = node("div", "", "component-name");
+    name.append(title);
+    row.append(name, installed, controls);
+    const field = { item, row, select, custom };
+    fields.set(item.id, field);
+    fillOptions(field);
+    select.addEventListener("change", () => {
+      const manual = select.value === "custom";
+      custom.hidden = custom.disabled = !manual;
+      custom.required = manual;
+      if (manual) custom.focus();
+      update();
     });
-    if (!response.ok) throw new Error("Revisa el componente y la versión indicada.");
-    showResult(await response.json());
-  } catch (error) {
-    resultBox.className = "result unknown";
-    resultBox.textContent = error.message;
-  } finally {
-    setVersionMode();
+    return row;
   }
-});
 
-loadInventory();
+  function changes() {
+    const selected = [];
+    for (const { item, select, custom, row } of fields.values()) {
+      const version = select.value === "custom" ? custom.value.trim() : select.value;
+      custom.setCustomValidity(!custom.disabled && !version ? "Escribe una versión." : "");
+      const changed = version && version !== item.version;
+      row.classList.toggle("changed", Boolean(changed));
+      if (changed) selected.push({ item, version });
+    }
+    return selected;
+  }
+
+  function update() {
+    analysis.hidden = true;
+    const count = changes().length;
+    reset.disabled = ![...fields.values()].some(f => f.select.value !== f.item.version);
+    submit.disabled = busy || !count;
+    const missing = [...fields.values()].some(f => f.select.disabled && catalogs.get(catalogKey(f.item)) === null);
+    statusLine.textContent = (count ? count + (count === 1 ? " cambio seleccionado." : " cambios seleccionados.") :
+      "Cambia una o varias versiones para probar.") + (missing ? " Falta un catálogo. Recarga para volver a consultar." : "");
+  }
+
+  function selectApp(app) {
+    activeApp = app;
+    for (const button of apps.children) button.setAttribute("aria-pressed", String(button.value === app?.id));
+    for (const [id, field] of fields) if (field.item.component_type !== "os") fields.delete(id);
+    components.replaceChildren();
+    const items = inventory.components.filter(item => item.server_id === server.value &&
+      item.component_type !== "os" && item.system_ids.includes(app?.id));
+    document.querySelector("#context").textContent = app ? app.alias + " · " + items.length + (items.length === 1 ? " componente" : " componentes") : "Sin aplicaciones";
+    for (const item of items) components.append(versionRow(item));
+    update();
+  }
+
+  function selectServer() {
+    fields.clear();
+    os.replaceChildren();
+    apps.replaceChildren();
+    const systems = inventory.systems.filter(item => item.server_id === server.value);
+    for (const item of inventory.components.filter(c => c.server_id === server.value && c.component_type === "os")) {
+      os.append(node("p", "Sistema operativo · " + item.name, "os-name"), versionRow(item));
+      os.append(node("small", "El cambio se evaluará para todas las aplicaciones del servidor."));
+    }
+    for (const system of systems) {
+      const button = node("button", system.alias, "app-choice");
+      button.type = "button";
+      button.value = system.id;
+      button.prepend(document.querySelector("#server-icon").content.cloneNode(true));
+      button.addEventListener("click", () => {
+        if (system !== activeApp) selectApp(system);
+      });
+      apps.append(button);
+    }
+    selectApp(systems[0]);
+  }
+
+  function setInventory(data) {
+    inventory = data;
+    analysis.hidden = true;
+    server.replaceChildren(...data.servers.map(item => new Option(item.alias, item.id)));
+    server.disabled = !data.servers.length;
+    selectServer();
+  }
+
+  async function load() {
+    try {
+      setInventory(await request("inventory"));
+    } catch {
+      statusLine.textContent = "No se pudo cargar el inventario. Recarga la página.";
+      return;
+    }
+    await loadCatalogs();
+  }
+
+  async function loadCatalogs() {
+    for (const [key, path] of [["moodle", "moodle-versions"], ["php", "versions"], ["wordpress", "wordpress-versions"]]) {
+      try {
+        const data = await request(path);
+        catalogs.set(key, data);
+      } catch {
+        catalogs.set(key, null);
+      }
+      for (const field of fields.values()) {
+        if (key === "wordpress") {
+          if (field.row.querySelector(".wp-meta")) fillOptions(field);
+          continue;
+        }
+        if (catalogKey(field.item) !== key) continue;
+        fillOptions(field);
+        if (!catalogs.get(key)) statusLine.textContent = "Catálogo de " + field.item.name + " no disponible. Recarga para reintentar.";
+      }
+    }
+  }
+
+  server.addEventListener("change", selectServer);
+  form.addEventListener("input", event => {
+    if (event.target.tagName === "INPUT") update();
+  });
+  form.addEventListener("reset", event => {
+    event.preventDefault();
+    for (const { select, custom, item } of fields.values()) {
+      select.value = item.version;
+      custom.value = "";
+      custom.hidden = custom.disabled = true;
+      custom.required = false;
+    }
+    update();
+  });
+
+  function reveal(heading) {
+    document.querySelector(heading).focus({ preventScroll: true });
+    document.querySelector(heading).closest("section").scrollIntoView({ block: "start" });
+  }
+
+  document.querySelector("#back-to-setup").onclick = () => {
+    server.focus({ preventScroll: true });
+    if (apiRequest) form.scrollIntoView({ block: "start" });
+    else if (window.innerWidth > 850) document.querySelector("main").scrollTop = 0;
+    else form.scrollIntoView({ block: "start" });
+  };
+  document.querySelector("#jump-to-ai").onclick = () => reveal("#research-title");
+  document.querySelector("#jump-to-plan").onclick = () => reveal("#plan-title");
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    // El motor aplica los cambios adicionales sobre una copia antes de evaluar el principal.
+    const priority = item => ({ moodle: 1, WordPress: 1, "WP Mail SMTP": 2, php: 3, mariadb: 5 })[catalogKey(item)] || 6;
+    const [primary, ...others] = changes().sort((a, b) => priority(a.item) - priority(b.item));
+    if (!primary || busy) return;
+    const drafts = others.map(({ item, version }) => ({
+      component_id: item.id, version, ...(item.name === "Botones" ? { internal_version: "2025110405" } : {})
+    }));
+    if (others.length > 8) {
+      statusLine.textContent = "Puedes probar hasta nueve cambios a la vez.";
+      return;
+    }
+    const snapshot = inventory;
+    busy = true;
+    form.inert = true;
+    submit.textContent = "Calculando…";
+    try {
+      const result = await request("simulate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ component_id: primary.item.id, target_version: primary.version, drafts })
+      });
+      if (snapshot !== inventory) return;
+      window.renderWayAheadImpact(document.querySelector("#result"), result, document.querySelector("#plan-result"), inventory);
+      document.querySelector("#jump-to-ai").hidden = !result.action_report?.ai_research;
+      analysis.hidden = false;
+      reveal("#impact-title");
+    } catch (error) {
+      analysis.hidden = true;
+      statusLine.textContent = error.message;
+    } finally {
+      form.inert = false;
+      busy = false;
+      submit.textContent = "Probar →";
+    }
+  });
+
+  return { load, setInventory, loadCatalogs };
+};
+
+if (!document.body.classList.contains("private-app")) window.createSimulator().load();

@@ -24,66 +24,189 @@ function impactCard(title, detail, kind, url) {
   return card;
 }
 
-window.renderWayAheadImpact = function renderWayAheadImpact(box, data, planBox) {
+function dependencyMap(inventory, data, proposed) {
+  const byId = new Map(inventory.components.map(item => [item.id, item]));
+  const section = impactElement("section", "dependency-map");
+  const bar = impactElement("div", "map-heading");
+  const title = impactElement("h3", "", "Mapa de dependencias");
+  const reset = impactElement("button", "", "Volver a " + byId.get(data.component_id).name);
+  reset.type = "button";
+  bar.append(title, reset);
+  const graph = impactElement("div", "dependency-graph");
+  const help = impactElement("p", "map-help", "Selecciona un componente para explorar sus conexiones. Cada flecha va de un componente al que necesita para funcionar.");
+  section.append(bar, help, graph);
+
+  function draw(id, focus) {
+    const item = byId.get(id);
+    const incoming = [], outgoing = [];
+    for (const edge of inventory.dependencies) {
+      if (edge.target_id === id && byId.has(edge.source_id)) incoming.push(byId.get(edge.source_id));
+      if (edge.source_id === id && byId.has(edge.target_id)) outgoing.push(byId.get(edge.target_id));
+    }
+    reset.hidden = id === data.component_id;
+    graph.replaceChildren();
+    const column = (label, entries, center = false) => {
+      const group = impactElement("div", "map-column");
+      group.append(impactElement("h4", "", label));
+      const stack = impactElement("div", "map-stack");
+      for (const component of entries) {
+        const key = component.id;
+        const card = impactElement(center ? "div" : "button", "map-node");
+        if (center) {
+          card.tabIndex = -1;
+          card.setAttribute("role", "group");
+          card.setAttribute("aria-label", "En foco: " + component.name);
+        } else {
+          card.type = "button";
+          card.onclick = () => draw(key, true);
+        }
+        const version = proposed.has(key) ? component.version + " → " + proposed.get(key) : component.version;
+        const info = impactElement("div", "node-info");
+        info.append(impactElement("strong", "", component.name), impactElement("span", "", version));
+        card.append(info);
+        if (data.blockers.some(issue => issue.component_id === key)) {
+          card.append(impactElement("span", "node-tag stop", "Bloqueo"));
+        } else if (data.unknowns.some(issue => issue.component_id === key)) {
+          card.append(impactElement("span", "node-tag check", "Revisar"));
+        } else if (proposed.has(key)) {
+          card.append(impactElement("span", "node-tag", "Cambio"));
+        }
+        stack.append(card);
+      }
+      if (!entries.length) stack.append(impactElement("p", "no-edges", "Sin vínculos registrados"));
+      group.append(stack);
+      graph.append(group);
+    };
+    column("Dependen de " + item.name, incoming);
+    column("En foco", [item], true);
+    column(item.name + " necesita", outgoing);
+    if (focus) graph.querySelector("[tabindex]").focus({ preventScroll: true });
+  }
+  reset.onclick = () => draw(data.component_id, true);
+  draw(data.component_id, false);
+  return section;
+}
+
+function compatibilityTable(rows) {
+  const section = impactElement("section", "compatibility");
+  section.append(impactElement("h3", "", "Compatibilidad por componente"),
+    impactElement("p", "impact-help", "Comparamos las versiones propuestas con los requisitos publicados. Cumplir los mínimos no garantiza que todas las funciones estén probadas."));
+  const table = impactElement("table", "checks");
+  const titles = ["Componente", "Resultado", "Requisitos y versiones", "Qué hacer en la copia"];
+  const header = table.createTHead().insertRow();
+  for (const name of titles) {
+    const th = impactElement("th", "", name);
+    th.scope = "col";
+    header.append(th);
+  }
+  const labels = { blocked: "No cumple", untested: "Fuera del rango probado", unknown: "Sin datos", pass: "Cumple" };
+  const order = Object.keys(labels);
+  const body = table.createTBody();
+  for (const row of [...rows].sort((a,b) => order.indexOf(a.status) - order.indexOf(b.status))) {
+    const tr = body.insertRow();
+    const component = impactElement("th", "", row.name);
+    component.scope = "row";
+    component.append(impactElement("small", "", row.version));
+    tr.append(component);
+    tr.insertCell().append(impactElement("span", "check-status " + row.status, labels[row.status]));
+    const details = tr.insertCell();
+    for (const requirement of row.requirements) details.append(impactElement("div", "", requirement));
+    const source = impactLink(row.reference, "Fuente ↗");
+    if (source) details.append(source);
+    const action = tr.insertCell();
+    action.textContent = row.action;
+    const alternative = impactLink(row.alternative, "Ver versión propuesta ↗");
+    if (alternative) action.append(alternative);
+  }
+  section.append(table);
+  return section;
+}
+
+window.renderWayAheadImpact = function renderWayAheadImpact(box, data, planBox, inventory) {
   box.replaceChildren();
   box.className = "result impact-result";
   const blocked = data.result === "blocked";
-  const title = blocked ? "Este cambio necesita pasos previos" :
-    data.result === "unknown" ? "Faltan comprobaciones" : "No se encontraron conflictos conocidos";
-  const summary = impactElement("div", `impact-summary ${blocked ? "danger" : data.result === "unknown" ? "warning" : "success"}`, "");
-  const marker = impactElement("span", "impact-marker", blocked ? "!" : data.result === "unknown" ? "?" : "✓");
+  const uncertain = data.result === "unknown";
+  const rows = data.compatibility || [];
+  const outside = rows.filter(row => row.status === "untested");
+  const allWithinMinimums = outside.length > 0 && outside.length === data.unknowns.length;
+  const title = blocked ? "Resuelve los bloqueos antes de actualizar" :
+    allWithinMinimums ? "Se cumplen los mínimos, pero faltan pruebas" :
+    uncertain ? "Hay requisitos sin verificar" : "Sin conflictos conocidos";
+  const tone = blocked ? "danger" : uncertain ? "warning" : "success";
+  const summary = impactElement("div", "impact-summary " + tone);
+  const marker = impactElement("span", "impact-marker", blocked ? "!" : uncertain ? "?" : "✓");
   marker.setAttribute("aria-hidden", "true");
-  const heading = impactElement("div", "", "");
-  heading.append(impactElement("p", "impact-kicker", blocked ? "ATENCIÓN" : "RESULTADO"),
+  const heading = impactElement("div", "diagnosis");
+  const scope = data.scope;
+  const apps = scope?.affected_system_aliases || scope?.system_aliases || [];
+  heading.append(impactElement("p", "impact-kicker", scope ? [scope.server_alias, ...apps].join(" · ") : "Diagnóstico"),
                  impactElement("h3", "", title),
-                 impactElement("p", "impact-scope", data.scope ? `En ${data.scope.server_alias} · ${data.scope.system_aliases.join(", ")}` : ""),
-                 impactElement("p", "", `Versión actual ${data.current_version} → versión elegida ${data.target_version}. No se cambió el inventario.`));
+                 impactElement("p", "", blocked ? data.blockers[0].reason :
+                   allWithinMinimums ? "Fuera del rango de WordPress probado por sus autores: " + outside.map(row => row.name).join(", ") + "." :
+                   uncertain ? data.unknowns[0].reason :
+                   "Comprueba las funciones principales en una copia de prueba."));
   summary.append(marker, heading);
   box.append(summary);
-
-  if (data.scenario_changes?.length) {
-    const scenario = impactElement("section", "scenario-summary", "");
-    scenario.append(impactElement("h3", "", "Combinación que probaste"));
-    const list = impactElement("ul", "", "");
-    list.append(impactElement("li", "", `${data.target_name || "Componente principal"}: ${data.current_version} → ${data.target_version}`));
-    for (const item of data.scenario_changes) {
-      list.append(impactElement("li", "", `${item.name}: ${item.current_version} → ${item.target_version}`));
-    }
-    scenario.append(list, impactElement("p", "subtle", "Son versiones de prueba; el inventario guardado conserva las originales."));
-    box.append(scenario);
+  const report = data.action_report;
+  const actions = report?.steps || data.actions || [];
+  const backup = actions[0];
+  const reminder = impactElement("div", "backup-reminder");
+  reminder.append(impactElement("strong", "", "Antes de actualizar, haz un respaldo y comprueba que puedas restaurarlo."));
+  const guide = impactLink(backup?.source_url, "Cómo hacer el respaldo ↗");
+  if (guide) reminder.append(guide);
+  box.append(reminder);
+  const proposed = new Map();
+  const changes = impactElement("div", "tested-changes");
+  changes.append(impactElement("strong", "", "Simulación"));
+  for (const item of [data, ...(data.scenario_changes || [])]) {
+    proposed.set(item.component_id, item.target_version);
+    const name = item.target_name || item.name || "Versión";
+    changes.append(impactElement("span", "", name + " " + item.current_version + " → " + item.target_version));
   }
+  changes.append(impactElement("small", "", "Inventario sin cambios"));
+  box.append(changes);
 
   const counts = impactElement("div", "impact-counts", "");
   for (const [value, label, tone] of [
-    [data.blockers.length, "Cambios necesarios", "danger"],
-    [data.unknowns.length, "Comprobaciones pendientes", "warning"],
-    [data.affected_system_ids.length, "Aplicaciones relacionadas", "neutral"],
+    [data.blockers.length, data.blockers.length === 1 ? "Bloqueo" : "Bloqueos", "danger"],
+    [data.unknowns.length, data.unknowns.length === 1 ? "Comprobación pendiente" : "Comprobaciones pendientes", "warning"],
+    [data.affected_system_ids.length, data.affected_system_ids.length === 1 ? "Aplicación relacionada" : "Aplicaciones relacionadas", "neutral"],
   ]) {
     const count = impactElement("div", `impact-count ${tone}`, "");
     count.append(impactElement("strong", "", String(value)), impactElement("span", "", label));
     counts.append(count);
   }
   box.append(counts);
+  const names = new Map(inventory?.components.map(item => [item.id, item.name]));
+  if (rows.length) box.append(compatibilityTable(rows));
+  const covered = new Set(rows.filter(row => row.status !== "pass").map(row => row.component_id));
+  const pending = data.unknowns.filter(issue => !covered.has(issue.component_id));
+  const blockedItems = data.blockers.filter(issue => !covered.has(issue.component_id));
 
-  if (data.blockers.length || data.unknowns.length) {
+  if (blockedItems.length || pending.length) {
     const section = impactElement("section", "impact-block", "");
     section.append(impactElement("h3", "", "Qué debes revisar"));
     const grid = impactElement("div", "impact-grid", "");
-    for (const item of data.blockers) grid.append(impactCard("Hace falta este cambio", item.reason, "danger", item.reference));
-    for (const item of data.unknowns) grid.append(impactCard(
-      item.kind === "security_notice" ? "Solo para un paso temporal" : "Comprobar antes de avanzar",
+    for (const item of blockedItems) grid.append(impactCard("Bloqueo · " + (names.get(item.component_id) || "Requisito pendiente"), item.reason, "danger", item.reference));
+    for (const item of pending) grid.append(impactCard(
+      item.kind === "security_notice" ? "Solo para un paso temporal" : "Revisar · " + (names.get(item.component_id) || "Compatibilidad"),
       item.reason, "warning", item.reference));
     section.append(grid);
     box.append(section);
   }
 
-  const report = data.action_report;
+  if (names.has(data.component_id)) box.append(dependencyMap(inventory, data, proposed));
+
   if (report?.ai_research) {
     const research = report.ai_research;
     const section = impactElement("section", "ai-research", "");
-    section.append(impactElement("p", "eyebrow", "ANÁLISIS CON AMAZON BEDROCK"),
-                   impactElement("h3", "", "Lo que encontró la IA en las fuentes"),
-                   impactElement("p", "impact-help", `Preparado el ${research.prepared_on} para este ejemplo. La IA no inspeccionó el servidor.`));
+    const researchTitle = impactElement("h3", "", "Qué indican las fuentes sobre Moodle 4.5");
+    researchTitle.id = "research-title";
+    researchTitle.tabIndex = -1;
+    section.append(impactElement("p", "eyebrow", "✧  AMAZON BEDROCK · NOVA MICRO"),
+                   researchTitle,
+                   impactElement("p", "impact-help", `Análisis preparado el ${research.prepared_on} para este ejemplo a partir de las fuentes enlazadas.`));
     const findings = impactElement("div", "ai-findings", "");
     for (const item of research.findings) {
       const card = impactElement("article", "ai-finding", "");
@@ -104,12 +227,16 @@ window.renderWayAheadImpact = function renderWayAheadImpact(box, data, planBox) 
   const plan = impactElement("section", "plan-content", "");
   if (report) plan.append(impactElement("p", "impact-help", report.summary));
   const steps = impactElement("ol", "impact-steps", "");
-  for (const item of report?.steps || data.actions || []) {
+  for (const item of actions) {
     const step = impactElement("li", "", "");
-    step.append(impactElement("strong", "", item.title || "Siguiente paso"),
-                impactElement("p", "", item.detail || item));
-    const link = impactLink(item.source_url, `${item.source_label || "Ver requisito"} ↗`);
-    if (link) step.append(link);
+    if (typeof item === "string") step.append(impactElement("strong", "", item));
+    else step.append(impactElement("strong", "", item.title), impactElement("p", "", item.detail));
+    const guides = item.guides || [{ url: item.source_url, label: item.source_label || "Ver requisito" }];
+    for (const guide of guides) {
+      const label = item.guides ? "Guía de respaldo · " + guide.label : guide.label;
+      const link = impactLink(guide.url, label + " ↗");
+      if (link) step.append(link);
+    }
     const alternative = impactLink(item.alternative_url, "Ver tema Boost ↗");
     if (alternative) step.append(document.createTextNode(" · "), alternative);
     steps.append(step);

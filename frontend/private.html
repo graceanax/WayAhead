@@ -9,36 +9,134 @@
   <script src="/private-config.js" defer></script>
   <script src="/inventory-view.js" defer></script>
   <script src="/impact.js" defer></script>
+  <script src="/app.js" defer></script>
   <script src="/private.bundle.js" defer></script>
 </head>
-<body>
+<body class="demo private-app">
+  <template id="server-icon">
+    <svg class="server-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+      <rect x="2" y="3" width="20" height="7" rx="2"/>
+      <rect x="2" y="14" width="20" height="7" rx="2"/>
+      <path d="M6 6.5h2M6 17.5h2"/>
+    </svg>
+  </template>
   <header class="site-header">
     <a class="brand brand-link" href="/"><span class="brand-mark" aria-hidden="true">↗</span> WayAhead</a>
-    <span class="demo-badge">Espacio privado de prueba</span>
+    <a class="access" href="/">Volver a la demo ↗</a>
   </header>
   <main>
-    <section class="hero private-hero" aria-labelledby="private-title">
-      <p class="eyebrow">ACCESO CONTROLADO</p>
-      <h1 id="private-title">Tu inventario, solo para ti.</h1>
-      <p>Esta prueba usa cuentas creadas por administración. Carga únicamente el ejemplo de demostración; todavía no aceptamos inventarios reales.</p>
-      <div class="auth-actions">
-        <button id="sign-in" type="button">Iniciar sesión con Cognito <span aria-hidden="true">→</span></button>
-        <button id="sign-out" class="secondary-button" type="button" hidden>Cerrar sesión</button>
-      </div>
-      <p id="auth-status" class="notice" role="status" aria-live="polite">Comprobando sesión…</p>
+    <section id="login" class="panel" hidden>
+      <p class="eyebrow">ESPACIO PRIVADO · PRUEBA</p>
+      <h1>Tu infraestructura</h1>
+      <p>Consulta el soporte de tus componentes y prueba cambios de versión. Usa solo datos ficticios.</p>
+      <button id="sign-in" type="button">Iniciar sesión con Cognito →</button>
+      <p class="notice">Acceso por invitación. Al recargar tendrás que iniciar sesión otra vez. Cerrar sesión no invalida de inmediato un token ya emitido.</p>
     </section>
-    <section id="private-workspace" class="workspace" aria-label="Inventario privado" hidden>
-      <div class="panel inventory-panel">
-        <p class="eyebrow">01 · ELIGE UN SERVIDOR</p>
-        <h2>Tus servidores</h2>
-        <p class="subtle">Selecciona un servidor para ver sus aplicaciones. Solo se muestran los datos de esta cuenta.</p>
-        <button id="replace-example" class="secondary-button" type="button" hidden>Usar el ejemplo de Moodle y WordPress</button>
-        <div id="private-inventory" class="inventory-list" aria-live="polite"></div>
-        <button id="import-example" type="button" hidden>Cargar ejemplo de demostración <span aria-hidden="true">→</span></button>
-        <button id="delete-inventory" class="secondary-button" type="button" hidden>Eliminar inventario de prueba</button>
+    <div id="private-workspace" hidden>
+      <aside class="rail">
+        <a class="brand brand-link" href="/"><span class="brand-mark" aria-hidden="true">↗</span> WayAhead</a>
+        <nav aria-label="Espacio privado">
+          <button data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v11h-7v-7h-4v7H3Z"/></svg>Inicio</button>
+          <button data-page="infra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v6H3zM3 14h18v6H3zM6 7h2M6 17h2"/></svg><span class="wide-label">Mi infraestructura</span><span class="compact-label">Equipos</span></button>
+          <button data-page="sim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7m4 0h7M3 17h12m4 0h2M10 3v6h4V3zM15 14v6h4v-6z"/></svg>Simulador</button>
+          <button data-page="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0"/></svg>Alertas</button>
+          <button data-page="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v5h18v-5M12 15V3m-5 5 5-5 5 5"/></svg>Importar CSV</button>
+        </nav>
+        <button id="sign-out" type="button">Cerrar sesión ↗</button>
+      </aside>
+      <div class="desk">
+        <header class="desk-title"><h1 id="view-title" tabindex="-1">Resumen</h1><span class="demo-badge">Solo datos de prueba</span></header>
+        <div id="messages"></div>
+        <section data-view="home">
+          <div class="hero">
+            <div>
+              <h2>¿Qué necesita atención?</h2>
+              <p id="headline"></p>
+              <button id="primary-action">Abrir simulador →</button>
+            </div>
+        <svg class="network" viewBox="0 0 320 160" aria-hidden="true">
+          <defs>
+            <g id="rack">
+              <path d="M0 0 40 -20 80 0 40 21Z" fill="#84f4d7"/>
+              <path d="M0 0 40 21V36L0 15Z" fill="#169c90"/>
+              <path d="M40 21 80 0V15L40 36Z" fill="#104355" stroke="#57cfbf"/>
+              <path d="M48 24l9 -4.5m8 -4 3 -1.5m3 -1.5 3 -1.5" stroke="#98ffe1" stroke-width="3"/>
+            </g>
+          </defs>
+          <g stroke="#52d6c1" stroke-width="1.5" fill="none">
+            <path d="M5 100 93 144 266 57 310 79M56 9 298 130M78 68 155 29 277 90" opacity=".55"/>
+            <path d="M40 86 103 117 167 85 241 122 314 85"/>
+            <circle cx="103" cy="117" r="4" fill="#b3ffcf"/>
+            <circle cx="241" cy="122" r="4" fill="#b3ffcf"/>
+          </g>
+          <use href="#rack" x="18" y="55"/>
+          <use href="#rack" x="125" y="65"/><use href="#rack" x="125" y="46"/><use href="#rack" x="125" y="27"/>
+          <circle cx="262" cy="76" r="23" fill="#abf6c5"/>
+          <path d="m251 76 8 8 15 -17" stroke="#104355" stroke-width="5" fill="none"/>
+        </svg>
+          </div>
+          <div id="metrics"></div>
+          <section class="panel"><h2>Estado por servidor</h2><p class="subtle" id="freshness"></p><div id="server-list"></div></section>
+        </section>
+        <section data-view="infra" class="panel" hidden>
+          <div id="private-inventory" class="inventory-list"></div>
+          <button id="simulate-server">Simular en este servidor →</button>
+          <details id="manage"><summary>Administrar inventario de prueba</summary>
+            <button id="replace-example" class="secondary-button" hidden>Usar el ejemplo de Moodle y WordPress</button>
+            <button id="delete-inventory" hidden>Eliminar inventario de prueba</button>
+          </details>
+        </section>
+        <section data-view="sim" hidden>
+          <p id="empty-sim" class="panel" hidden>Primero carga un ejemplo o importa un CSV de prueba.</p>
+      <form id="simulation-form" class="workspace">
+        <section class="panel inventory-panel">
+          <h2><span>1</span> Servidor</h2>
+          <label for="server">Servidor del inventario</label>
+          <select id="server" disabled><option>Cargando inventario…</option></select>
+          <div id="os"></div>
+          <h2 id="apps-heading"><span>2</span> Aplicaciones</h2>
+          <div id="apps" role="group" aria-labelledby="apps-heading"></div>
+        </section>
+        <section class="panel simulation-panel">
+          <h2><span>3</span> Versiones para probar</h2>
+          <p id="context" class="subtle"></p>
+          <div class="version-grid column-labels" aria-hidden="true">
+            <span>Componente</span><span>Instalada</span><span>Propuesta</span>
+          </div>
+          <div id="components"></div>
+          <div class="test-bar">
+            <button type="reset" disabled>Restablecer</button>
+            <button type="submit" disabled>Probar →</button>
+          </div>
+          <p id="status" role="status" class="subtle">Cargando componentes…</p>
+        </section>
+      </form>
+    <div id="analysis" hidden>
+      <nav class="analysis-nav" aria-label="Simulación">
+        <button type="button" id="back-to-setup">↑ Ajustar versiones</button>
+        <button type="button" id="jump-to-ai" hidden>Bedrock ↓</button>
+        <button type="button" id="jump-to-plan">Ver plan ↓</button>
+      </nav>
+      <div class="report">
+        <section id="impact-section" class="panel impact-section" aria-labelledby="impact-title">
+          <h2 id="impact-title" tabindex="-1"><span>4</span> Resultado de la simulación</h2>
+          <div id="result" class="result empty" role="status" aria-live="polite"></div>
+        </section>
+        <section id="plan-section" class="panel plan-section" aria-labelledby="plan-title">
+          <h2 id="plan-title" tabindex="-1"><span>5</span> Plan de acción</h2>
+          <div id="plan-result"></div>
+        </section>
+      </div>
+    </div>
+        </section>
+        <section data-view="alerts" class="panel" hidden>
+          <p class="subtle">La actualización programada cubre PHP. Los demás componentes pueden requerir comprobación manual.</p>
+          <div id="private-alerts" class="private-alerts-list"></div>
+        </section>
+        <section data-view="import" class="panel" hidden>
+          <button id="import-example" hidden>Cargar el ejemplo de Moodle y WordPress →</button>
         <section id="csv-section" hidden>
-          <h3>Importar CSV de prueba</h3>
-          <p class="subtle">Usa solo datos ficticios. El archivo se lee aquí; se envían registros JSON validados.</p>
+          <p class="subtle">Usa datos ficticios. Revisa el archivo antes de guardar. Solo se envían los registros validados.</p>
           <p><a href="/inventory-template.csv" download>Descargar plantilla reducida</a></p>
           <form id="csv-form">
             <label for="csv-file">Archivo CSV UTF-8</label>
@@ -47,68 +145,12 @@
           </form>
           <p id="csv-summary" class="notice" role="status" aria-live="polite"></p>
           <button id="csv-import" type="button" hidden>Guardar inventario de prueba</button>
+
+        </section>
         </section>
       </div>
-      <div class="panel simulation-panel">
-        <p class="eyebrow">02 · PRUEBA UN CAMBIO</p>
-        <h2>¿Qué quieres actualizar?</h2>
-        <p class="subtle">Se muestran los componentes del servidor elegido. La simulación no modifica el inventario.</p>
-        <form id="private-form">
-          <label for="private-component">Componente</label>
-          <select id="private-component" required></select>
-          <label for="private-php-version" id="private-php-version-label">Versión publicada de PHP</label>
-          <select id="private-php-version" required disabled></select>
-          <p id="private-version-source" class="subtle">Consultando versiones oficiales…</p>
-          <label for="private-moodle-version" id="private-moodle-version-label" hidden>Versión publicada de Moodle</label>
-          <select id="private-moodle-version" required disabled hidden></select>
-          <p id="private-moodle-version-source" class="subtle" hidden>Consultando Moodle…</p>
-          <label for="private-smtp-version" id="private-smtp-version-label" hidden>Versión publicada de WP Mail SMTP</label>
-          <select id="private-smtp-version" required disabled hidden></select>
-          <p id="private-smtp-version-source" class="subtle" hidden>Consultando WordPress.org…</p>
-          <label for="private-version" id="private-manual-version-label" hidden>Nueva versión</label>
-          <input id="private-version" type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="Ej. 4.5.0" hidden>
-          <div id="private-scenario-editor" class="scenario-editor" hidden></div>
-          <button type="submit">Ver impacto <span aria-hidden="true">→</span></button>
-        </form>
-      </div>
-    </section>
-    <section id="private-impact-section" class="panel impact-section" aria-labelledby="private-impact-title" hidden>
-      <p class="eyebrow">03 · IMPACTO</p>
-      <h2 id="private-impact-title">Qué pasaría con este cambio</h2>
-      <div id="private-result" class="result empty" role="status" aria-live="polite">Carga el ejemplo para empezar.</div>
-    </section>
-    <section id="private-plan-section" class="panel plan-section" aria-labelledby="private-plan-title" hidden>
-      <p class="eyebrow">04 · SIGUIENTES PASOS</p>
-      <h2 id="private-plan-title">Cómo proceder</h2>
-      <div id="private-plan-result"></div>
-    </section>
-    <section id="private-alerts-panel" class="panel private-alerts-panel" aria-labelledby="private-alerts-title" hidden>
-      <p class="eyebrow">05 · ESTADO DE SOPORTE</p>
-      <h2 id="private-alerts-title">Otros avisos del inventario</h2>
-      <p class="subtle">Evaluación de soporte con una copia consultada periódicamente. Confirma la política oficial antes de actuar.</p>
-      <div id="private-alerts" class="private-alerts-list" aria-live="polite"></div>
-    </section>
-    <section id="research-panel" class="panel private-alerts-panel" aria-labelledby="research-title" hidden>
-      <p class="eyebrow">06 · INVESTIGAR UN COMPONENTE</p>
-      <h2 id="research-title">Revisar documentación con IA</h2>
-      <p class="subtle">Pega solo un fragmento de documentación pública de un tema o plugin. Se enviarán a Amazon Bedrock el nombre, la versión y ese fragmento. La respuesta es una pista que requiere confirmar la fuente.</p>
-      <p id="research-empty" class="notice" hidden>Tu inventario guardado no identifica temas o plugins. Puedes cargar el ejemplo nuevo de dos servidores para probar esta función.</p>
-      <form id="research-form">
-        <label for="research-component">Tema o plugin de tu inventario</label>
-        <select id="research-component" required></select>
-        <label for="research-target">Versión de Moodle para investigar</label>
-        <select id="research-target" required disabled></select>
-        <label for="research-url">Enlace HTTPS de la documentación pública</label>
-        <input id="research-url" type="url" maxlength="500" placeholder="https://ejemplo.org/documentacion" required>
-        <label for="research-text">Fragmento que mencione versiones y compatibilidad</label>
-        <textarea id="research-text" minlength="30" maxlength="6000" rows="6" required></textarea>
-        <button type="submit">Analizar fragmento con Bedrock <span aria-hidden="true">→</span></button>
-      </form>
-      <p class="notice">Límite: tres investigaciones por cuenta y día. El fragmento no se guarda en el inventario.</p>
-      <div id="research-result" class="result empty" role="status" aria-live="polite">Selecciona un componente y pega su documentación.</div>
-    </section>
-    <p class="notice">El acceso dura lo que dure esta pestaña y el token. Al recargar, deberás iniciar sesión otra vez. Cerrar sesión no cancela de inmediato un token ya emitido.</p>
+    </div>
+    <p id="auth-status" role="status" class="notice">Comprobando sesión…</p>
   </main>
-  <footer>WayAhead · Prueba privada con datos de demostración</footer>
 </body>
 </html>

@@ -7,63 +7,92 @@
   <title>WayAhead · Demo</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/config.js" defer></script>
-  <script src="/inventory-view.js" defer></script>
   <script src="/impact.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
-<body>
+<body class="demo">
   <header class="site-header">
     <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> WayAhead</div>
-    <span class="demo-badge">Demo con datos de ejemplo</span>
+    <a class="access" href="/private.html">Espacio privado <span aria-hidden="true">↗</span></a>
   </header>
+  <template id="server-icon">
+    <svg class="server-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+      <rect x="2" y="3" width="20" height="7" rx="2"/>
+      <rect x="2" y="14" width="20" height="7" rx="2"/>
+      <path d="M6 6.5h2M6 17.5h2"/>
+    </svg>
+  </template>
   <main>
-    <section class="hero" aria-labelledby="hero-title">
-      <p class="eyebrow">CONOCE ANTES DE ACTUAR</p>
-      <h1 id="hero-title">Entiende el impacto antes de actualizar.</h1>
-      <p>Explora cómo un cambio de versión puede afectar a los sistemas que dependen de ella. Esta demo usa un inventario de ejemplo autorizado y no realiza cambios.</p>
-    </section>
-    <section class="workspace" aria-label="Simulador">
-      <div class="panel inventory-panel">
-        <div class="panel-heading"><div><p class="eyebrow">01 · ELIGE UN SERVIDOR</p><h2>Servidores del ejemplo</h2></div><span id="component-count" class="count"></span></div>
-        <p class="subtle">Elige un servidor para ver las aplicaciones que aloja y sus componentes.</p>
-        <div id="inventory" class="inventory-list" aria-live="polite">Cargando inventario…</div>
+    <div id="setup">
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <p class="eyebrow">Simulador de actualizaciones · Demo</p>
+          <h1 id="hero-title">¿Qué cambia si actualizas?</h1>
+          <p>Detecta incompatibilidades y descubre qué actualizar primero. Prueba con datos de ejemplo sin modificar ningún servidor.</p>
+        </div>
+        <svg class="network" viewBox="0 0 320 160" aria-hidden="true">
+          <defs>
+            <g id="rack">
+              <path d="M0 0 40 -20 80 0 40 21Z" fill="#84f4d7"/>
+              <path d="M0 0 40 21V36L0 15Z" fill="#169c90"/>
+              <path d="M40 21 80 0V15L40 36Z" fill="#104355" stroke="#57cfbf"/>
+              <path d="M48 24l9 -4.5m8 -4 3 -1.5m3 -1.5 3 -1.5" stroke="#98ffe1" stroke-width="3"/>
+            </g>
+          </defs>
+          <g stroke="#52d6c1" stroke-width="1.5" fill="none">
+            <path d="M5 100 93 144 266 57 310 79M56 9 298 130M78 68 155 29 277 90" opacity=".55"/>
+            <path d="M40 86 103 117 167 85 241 122 314 85"/>
+            <circle cx="103" cy="117" r="4" fill="#b3ffcf"/>
+            <circle cx="241" cy="122" r="4" fill="#b3ffcf"/>
+          </g>
+          <use href="#rack" x="18" y="55"/>
+          <use href="#rack" x="125" y="65"/><use href="#rack" x="125" y="46"/><use href="#rack" x="125" y="27"/>
+          <circle cx="262" cy="76" r="23" fill="#abf6c5"/>
+          <path d="m251 76 8 8 15 -17" stroke="#104355" stroke-width="5" fill="none"/>
+        </svg>
+      </section>
+      <form id="simulation-form" class="workspace">
+        <section class="panel inventory-panel">
+          <h2><span>1</span> Servidor</h2>
+          <label for="server">Servidor de ejemplo</label>
+          <select id="server" disabled><option>Cargando inventario…</option></select>
+          <div id="os"></div>
+          <h2 id="apps-heading"><span>2</span> Aplicaciones</h2>
+          <div id="apps" role="group" aria-labelledby="apps-heading"></div>
+        </section>
+        <section class="panel simulation-panel">
+          <h2><span>3</span> Versiones para probar</h2>
+          <p id="context" class="subtle"></p>
+          <div class="version-grid column-labels" aria-hidden="true">
+            <span>Componente</span><span>Instalada</span><span>Propuesta</span>
+          </div>
+          <div id="components"></div>
+          <div class="test-bar">
+            <button type="reset" disabled>Restablecer</button>
+            <button type="submit" disabled>Probar →</button>
+          </div>
+          <p id="status" role="status" class="subtle">Cargando componentes…</p>
+        </section>
+      </form>
+    </div>
+    <div id="analysis" hidden>
+      <nav class="analysis-nav" aria-label="Simulación">
+        <button type="button" id="back-to-setup">↑ Ajustar versiones</button>
+        <button type="button" id="jump-to-ai" hidden>Bedrock ↓</button>
+        <button type="button" id="jump-to-plan">Ver plan ↓</button>
+      </nav>
+      <div class="report">
+        <section id="impact-section" class="panel impact-section" aria-labelledby="impact-title">
+          <h2 id="impact-title" tabindex="-1"><span>4</span> Resultado de la simulación</h2>
+          <div id="result" class="result empty" role="status" aria-live="polite"></div>
+        </section>
+        <section id="plan-section" class="panel plan-section" aria-labelledby="plan-title">
+          <h2 id="plan-title" tabindex="-1"><span>5</span> Plan de acción</h2>
+          <div id="plan-result"></div>
+        </section>
       </div>
-      <div class="panel simulation-panel">
-        <p class="eyebrow">02 · PRUEBA UN CAMBIO</p>
-        <h2>¿Qué quieres actualizar?</h2>
-        <p class="subtle">Se muestran los componentes del servidor elegido. La simulación no hace cambios.</p>
-        <form id="simulation-form">
-          <label for="component">Componente</label>
-          <select id="component" name="component" required></select>
-          <label for="php-version" id="php-version-label">Versión publicada de PHP</label>
-          <select id="php-version" required disabled></select>
-          <p id="version-source" class="subtle">Consultando versiones oficiales…</p>
-          <label for="moodle-version" id="moodle-version-label" hidden>Versión publicada de Moodle</label>
-          <select id="moodle-version" required disabled hidden></select>
-          <p id="moodle-version-source" class="subtle" hidden>Consultando Moodle…</p>
-          <label for="smtp-version" id="smtp-version-label" hidden>Versión publicada de WP Mail SMTP</label>
-          <select id="smtp-version" required disabled hidden></select>
-          <p id="smtp-version-source" class="subtle" hidden>Consultando WordPress.org…</p>
-          <label for="version" id="manual-version-label" hidden>Nueva versión</label>
-          <input id="version" name="version" type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="Ej. 4.5.0" hidden>
-          <div id="scenario-editor" class="scenario-editor" hidden></div>
-          <button type="submit">Ver impacto <span aria-hidden="true">→</span></button>
-        </form>
-      </div>
-    </section>
-    <section id="impact-section" class="panel impact-section" aria-labelledby="impact-title">
-      <p class="eyebrow">03 · IMPACTO</p>
-      <h2 id="impact-title">Qué pasaría con este cambio</h2>
-      <div id="result" class="result empty" role="status" aria-live="polite">Selecciona un componente y ejecuta la simulación.</div>
-    </section>
-    <section id="plan-section" class="panel plan-section" aria-labelledby="plan-title" hidden>
-      <p class="eyebrow">04 · SIGUIENTES PASOS</p>
-      <h2 id="plan-title">Cómo proceder</h2>
-      <div id="plan-result"></div>
-    </section>
-    <p class="notice">WayAhead no inspecciona servidores ni aplica actualizaciones. Un resultado sin bloqueos conocidos no garantiza que el cambio sea seguro.</p>
-    <p class="notice"><a href="/private.html">Ir al espacio privado de prueba</a></p>
+    </div>
+    <footer class="notice">WayAhead no inspecciona servidores ni aplica actualizaciones. Un resultado sin bloqueos conocidos no garantiza que el cambio sea seguro.</footer>
   </main>
-  <footer>WayAhead · Demostración con datos de ejemplo autorizados</footer>
 </body>
 </html>

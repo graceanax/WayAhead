@@ -10,12 +10,12 @@ from uuid import uuid4
 from backend.services.inventory import normalize_initial_inventory
 from backend.services.alerts import build_support_alerts
 from backend.services.simulation import add_scope, simulate_version_change
-from backend.services.scenario import prepare_scenario
+from backend.services.scenario import prepare_scenario, review_selection
 from backend.services.php_releases import current_php_releases
 from backend.services.moodle_releases import current_moodle_releases
 from backend.services.action_report import build_action_report, build_intermediate_report, build_combination_report
 from backend.services.document_research import research_document, validate_research_input
-from backend.services.wordpress_plugin import assess_smtp_update, current_smtp_release
+from backend.services.wordpress_plugin import assess_smtp_update, current_smtp_release, wordpress_catalog, review_wordpress
 
 
 MAX_BODY_BYTES = 1_000_000
@@ -135,6 +135,9 @@ def handle_request(event, ddb, table_name, app_client_ids, bedrock=None):
             return _json_response(200, current_moodle_releases())
         except (ValueError, OSError, UnicodeError):
             return _error(503, "SOURCE_UNAVAILABLE", "No se pudo consultar Moodle")
+
+    if route == "GET /v1/wordpress-versions":
+        return _json_response(200, wordpress_catalog())
 
     if route == "GET /v1/wp-mail-smtp-version":
         try:
@@ -325,11 +328,8 @@ def handle_request(event, ddb, table_name, app_client_ids, bedrock=None):
                 if changed.get("product_key") == "php":
                     if change["target_version"] not in {item["version"] for item in current_php_releases()["releases"]}:
                         raise ValueError("Versión PHP no publicada")
-                elif changed["name"] != "Botones":
-                    result["unknowns"].append({"component_id": changed["id"],
-                        "reason": "La versión propuesta de " + changed["name"] + " necesita comprobarse con su fabricante."})
-            if result["unknowns"] and result["result"] == "no_known_conflicts":
-                result["result"] = "unknown"
+            if changes or target.get("component_type") == "os":
+                review_selection(result, scenario, target, changes, rules)
             if target.get("product_key") == "php":
                 catalog = current_php_releases()
                 if body["target_version"] not in {item["version"] for item in catalog["releases"]}:
@@ -354,6 +354,7 @@ def handle_request(event, ddb, table_name, app_client_ids, bedrock=None):
             if changes:
                 result["action_report"] = build_combination_report(
                     inventory, body["component_id"], body["target_version"], changes)
+            review_wordpress(result, scenario, target, changes)
             add_scope(result, inventory, body["component_id"])
         except OverflowError:
             return _error(413, "TOO_LARGE", "Solicitud demasiado grande")
