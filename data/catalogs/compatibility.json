@@ -7,5 +7,24 @@
     "supported_target_branches": ["8.1", "8.2", "8.3"],
     "provenance": "official",
     "reference": "https://moodledev.io/general/development/policies/php"
+  },
+  {
+    "id": "moodle-4.0-php",
+    "source_product": "moodle",
+    "source_version_branch": "4.0",
+    "source_min_version": "4.0.2",
+    "target_product": "php",
+    "supported_target_branches": ["7.3", "7.4", "8.0"],
+    "provenance": "official",
+    "reference": "https://moodledev.io/general/releases/4.0"
+  },
+  {
+    "id": "botones-2022020801-moodle",
+    "source_name": "Botones",
+    "source_internal_version": "2022020801",
+    "target_product": "moodle",
+    "supported_target_branches": ["4.0", "4.1"],
+    "provenance": "official",
+    "reference": "https://marketplace.moodle.com/plugins/format_buttons/versions"
   }
 ]

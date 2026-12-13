@@ -68,6 +68,34 @@ class SimulationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Referencia"):
             simulate_version_change(self.inventory, "php-demo", "8.4.0", self.rules)
 
+    def test_demo_lms_does_not_assume_theme_or_plugin_compatibility(self):
+        inventory = json.loads((ROOT / "data/samples/demo_lms.json").read_text())
+        result = simulate_version_change(inventory, "php-demo", "8.0.0", self.rules)
+        self.assertEqual([], result["blockers"])
+        self.assertEqual("unknown", result["result"])
+        self.assertEqual({"edumy-demo", "botones-demo"}, {
+            item["component_id"] for item in result["unknowns"]
+        })
+        botones = next(x for x in result["unknowns"] if x["component_id"] == "botones-demo")
+        self.assertIn("2022020801", botones["reason"])
+        self.assertIn("marketplace.moodle.com", botones["reference"])
+
+    def test_moodle_upgrade_checks_botones_exact_build(self):
+        inventory = json.loads((ROOT / "data/samples/demo_lms.json").read_text())
+        result = simulate_version_change(inventory, "moodle-demo", "4.5.0", self.rules)
+        self.assertEqual("blocked", result["result"])
+        self.assertEqual({"moodle-demo", "php-demo", "botones-demo"},
+                         {x["component_id"] for x in result["blockers"]})
+        self.assertEqual("edumy-demo", result["unknowns"][0]["component_id"])
+        self.assertTrue(any("marketplace.moodle.com" in x["reference"] for x in result["blockers"]))
+
+    def test_moodle_400_is_not_assumed_to_support_php_80(self):
+        inventory = json.loads((ROOT / "data/samples/demo_lms.json").read_text())
+        next(x for x in inventory["components"] if x["id"] == "moodle-demo")["version"] = "4.0.0"
+        result = simulate_version_change(inventory, "php-demo", "8.0.0", self.rules)
+        self.assertEqual([], result["blockers"])
+        self.assertEqual("unknown", result["result"])
+
 
 if __name__ == "__main__":
     unittest.main()
