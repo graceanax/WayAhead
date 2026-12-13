@@ -7,7 +7,12 @@ from backend.models.versions import version_branch
 
 
 BAD_VERSION_TEXT = re.compile(r"[<>\x00-\x1f\x7f]|^\s*[=+@-]")
-EDUMY_DOCS = "https://demo.createdbycocoon.com/moodle/edumy/documentation/"
+EDUMY_DOCS = "https://trovelearning.com/edumy"
+MOODLE_NEW_REQUIREMENTS = {
+    "5.1": {"from": "4.2.3", "php": "8.2.0", "mariadb": "10.11.0"},
+    "5.2": {"from": "4.4.0", "php": "8.3.0", "mariadb": "10.11.0"},
+    "5.3": {"from": "4.4.0", "php": "8.3.0", "mariadb": "11.4.0"},
+}
 
 
 def _numeric_version_parts(value):
@@ -97,6 +102,14 @@ def simulate_version_change(inventory, component_id, target_version, rules):
     related = []
     blockers = []
     unknowns = []
+    if target.get("product_key") == "moodle" and target_branch in {"4.1", "4.2", "4.3", "4.4", "5.0"}:
+        unknowns.append({
+            "component_id": component_id,
+            "reason": ("Moodle " + target_branch + " ya no recibe correcciones de seguridad. "
+                       "Úsala solo como paso temporal en una copia y continúa hacia una versión con soporte."),
+            "reference": "https://moodledev.io/general/releases",
+            "kind": "security_notice",
+        })
     if target.get("product_key") == "moodle" and target_branch == "4.5" and not _version_at_least(target["version"], "4.1.2"):
         blockers.append({
             "component_id": component_id,
@@ -105,6 +118,36 @@ def simulate_version_change(inventory, component_id, target_version, rules):
             "reference": "https://moodledev.io/general/releases/4.5",
             "provenance": "official",
         })
+    if target.get("product_key") == "moodle" and target_branch in MOODLE_NEW_REQUIREMENTS:
+        requirements = MOODLE_NEW_REQUIREMENTS[target_branch]
+        reference = "https://moodledev.io/general/releases/" + target_branch
+        found_requirements = set()
+        if not _version_at_least(target["version"], requirements["from"]):
+            blockers.append({"component_id": component_id,
+                             "reason": ("Moodle " + target_branch + " exige partir de Moodle "
+                                        + requirements["from"] + " o posterior. El inventario tiene "
+                                        + target["version"] + "; necesitas etapas intermedias."),
+                             "reference": reference, "provenance": "official"})
+        for dependency in inventory["dependencies"]:
+            if dependency["source_id"] != component_id:
+                continue
+            required = component_by_id[dependency["target_id"]]
+            key = required.get("product_key")
+            if key not in {"php", "mariadb"}:
+                continue
+            found_requirements.add(key)
+            minimum = requirements[key]
+            if not _version_at_least(required["version"], minimum):
+                blockers.append({"component_id": required["id"], "dependency_id": dependency["id"],
+                                 "reason": ("Moodle " + target_branch + " requiere " + required["name"]
+                                            + " " + minimum + " o posterior; el inventario tiene "
+                                            + required["version"] + "."),
+                                 "reference": reference, "provenance": "official"})
+        for key in {"php", "mariadb"} - found_requirements:
+            unknowns.append({"component_id": component_id,
+                             "reason": ("No hay un componente " + ("PHP" if key == "php" else "MariaDB")
+                                        + " relacionado en el inventario. Comprueba el requisito de Moodle "
+                                        + target_branch + "."), "reference": reference})
     if target.get("product_key") is not None:
         for dependency in inventory["dependencies"]:
             if dependency["source_id"] != component_id:
@@ -118,12 +161,17 @@ def simulate_version_change(inventory, component_id, target_version, rules):
                 rule.get("target_product") == required.get("product_key")]
             for rule in prerequisite_rules:
                 if version_branch(required["version"]) not in rule["supported_target_branches"]:
+                    if target.get("product_key") == "moodle" and required.get("product_key") == "php" and target_branch == "4.5":
+                        reason = ("Moodle 4.5 necesita PHP 8.1 o posterior; este servidor tiene PHP "
+                                  + required["version"] + ".")
+                    else:
+                        reason = (target.get("name", component_id) + " " + target_branch
+                                  + " necesita otra versión de " + required.get("name", required["id"])
+                                  + "; la instalada es " + required["version"] + ".")
                     blockers.append({
                         "component_id": required["id"],
                         "dependency_id": dependency["id"],
-                        "reason": (target.get("name", component_id) + " " + target_branch
-                                   + " requiere otra versión de " + required.get("name", required["id"])
-                                   + "; la instalada es " + required["version"]),
+                        "reason": reason,
                         "reference": rule["reference"],
                         "provenance": rule["provenance"],
                     })
@@ -164,8 +212,8 @@ def simulate_version_change(inventory, component_id, target_version, rules):
                               + " (versión interna " + source["internal_version"] + ") admite Moodle "
                               + branches + "; si actualizas Moodle, revisa también este plugin")
                 elif source.get("name") == "Edumy":
-                    reason = ("Edumy " + source["version"]
-                              + ": la documentación compartida no confirma su compatibilidad con una actualización de Moodle; consulta al fabricante")
+                    reason = ("No sabemos si Edumy " + source["version"]
+                              + " funciona con el Moodle elegido. El proveedor ofrece versiones nuevas: consulta cuál necesitas o prueba Boost en una copia.")
                 unknowns.append({
                     "component_id": source_id,
                     "reason": reason,
@@ -188,8 +236,9 @@ def simulate_version_change(inventory, component_id, target_version, rules):
                 reason = (source.get("name", source_id) + " " + source["version"]
                           + ": no se encontró una regla documentada para este cambio")
                 if source.get("name") == "Edumy" and target.get("product_key") == "moodle":
-                    reason = ("Edumy " + source["version"]
-                              + ": la documentación compartida no confirma su compatibilidad con esta versión de Moodle; consulta al fabricante")
+                    reason = ("No sabemos si Edumy " + source["version"]
+                              + " funciona con Moodle " + target_version
+                              + ". Consulta al proveedor por una versión adecuada o prueba Boost en una copia.")
                 unknowns.append({
                     "component_id": source_id,
                     "reason": reason,
@@ -198,15 +247,18 @@ def simulate_version_change(inventory, component_id, target_version, rules):
                 continue
             for rule in matching_rules:
                 if target_branch not in rule["supported_target_branches"]:
+                    if source.get("name") == "Botones" and target.get("product_key") == "moodle":
+                        reason = ("Botones " + source["version"] + " funciona con Moodle 4.0 y 4.1, "
+                                  "pero no con Moodle " + target_branch
+                                  + ". Para ese paso necesitas la versión de Botones correspondiente.")
+                    else:
+                        reason = (source.get("name", source_id) + " " + source["version"]
+                                  + " no funciona con " + target.get("name", component_id) + " "
+                                  + target_branch + " según la documentación publicada.")
                     blockers.append({
                         "component_id": source_id,
                         "dependency_id": dependency["id"],
-                        "reason": (
-                            source.get("name", source_id)
-                            + " " + source["version"]
-                            + " no admite " + target.get("name", component_id) + " " + target_branch
-                            + " según la regla documentada"
-                        ),
+                        "reason": reason,
                         "reference": rule["reference"],
                         "provenance": rule["provenance"],
                     })
@@ -232,3 +284,15 @@ def simulate_version_change(inventory, component_id, target_version, rules):
         "actions": actions,
         "inventory_modified": False,
     }
+
+def add_scope(result, inventory, component_id):
+    """Agrega el servidor y las aplicaciones relacionadas al resultado."""
+    component = next(item for item in inventory["components"] if item["id"] == component_id)
+    server = next(item for item in inventory["servers"] if item["id"] == component["server_id"])
+    systems = {item["id"]: item["alias"] for item in inventory["systems"]}
+    result["scope"] = {
+        "server_alias": server["alias"],
+        "system_aliases": [systems[system_id] for system_id in component["system_ids"]],
+        "affected_system_aliases": [systems[system_id] for system_id in result["affected_system_ids"]],
+    }
+    return result

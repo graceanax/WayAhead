@@ -1,0 +1,35 @@
+{
+  "model": "Amazon Nova Micro en Bedrock",
+  "prepared_on": "2026-12-13",
+  "scenario": "demo-lms:moodle-4.5",
+  "findings": [
+    {
+      "text": "Moodle 4.1 sirve como paso desde versiones anteriores y admite PHP 7.4. Ya no recibe correcciones de seguridad, así que debe usarse solo durante la migración.",
+      "source_ids": [
+        "moodle_41"
+      ]
+    },
+    {
+      "text": "Para pasar a Moodle 4.5, es necesario actualizar primero a Moodle 4.1.2 o posterior y utilizar PHP 8.1 o superior, y Botones debe actualizarse a la versión interna 2025110405.",
+      "source_ids": [
+        "moodle_45",
+        "botones"
+      ]
+    },
+    {
+      "text": "El proveedor sigue ofreciendo Edumy, pero no se ha demostrado que la instalación 4.0.2 sea compatible con Moodle 4.5.",
+      "source_ids": [
+        "edumy",
+        "edumy_support"
+      ]
+    }
+  ],
+  "sources": {
+    "moodle_41": "https://moodledev.io/general/releases/4.1",
+    "moodle_45": "https://moodledev.io/general/releases/4.5",
+    "botones": "https://marketplace.moodle.com/plugins/format_buttons/versions",
+    "edumy": "https://trovelearning.com/edumy",
+    "edumy_support": "https://trovelearning.com/faqs"
+  },
+  "note": "Resumen preparado para este ejemplo. La IA no inspeccionó el servidor."
+}

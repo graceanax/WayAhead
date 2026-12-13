@@ -89,6 +89,17 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual("edumy-demo", result["unknowns"][0]["component_id"])
         self.assertTrue(any("marketplace.moodle.com" in x["reference"] for x in result["blockers"]))
 
+    def test_new_moodle_branch_checks_platform_and_missing_prerequisites(self):
+        inventory = json.loads((ROOT / "data/samples/demo_lms.json").read_text())
+        result = simulate_version_change(inventory, "moodle-demo", "5.3.2", self.rules)
+        self.assertEqual({"moodle-demo", "mariadb-demo", "php-demo", "botones-demo"},
+                         {item["component_id"] for item in result["blockers"]})
+        inventory["dependencies"] = [item for item in inventory["dependencies"]
+                                     if item["target_id"] != "mariadb-demo"]
+        result = simulate_version_change(inventory, "moodle-demo", "5.3.2", self.rules)
+        self.assertTrue(any("No hay un componente MariaDB" in item["reason"]
+                            for item in result["unknowns"]))
+
     def test_moodle_400_is_not_assumed_to_support_php_80(self):
         inventory = json.loads((ROOT / "data/samples/demo_lms.json").read_text())
         next(x for x in inventory["components"] if x["id"] == "moodle-demo")["version"] = "4.0.0"

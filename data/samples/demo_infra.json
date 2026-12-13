@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "servers": [
+    {"id": "server-demo", "alias": "demo-lms"},
+    {"id": "server-shop", "alias": "demo-tienda"}
+  ],
+  "systems": [
+    {"id": "lms-demo", "alias": "Campus Moodle", "server_id": "server-demo"},
+    {"id": "shop-demo", "alias": "Tienda WordPress", "server_id": "server-shop"}
+  ],
+  "components": [
+    {"id": "ubuntu-demo", "name": "Ubuntu", "product_key": null, "component_type": "os", "version": "22.04.5 LTS", "server_id": "server-demo", "system_ids": ["lms-demo"]},
+    {"id": "moodle-demo", "name": "Moodle", "product_key": "moodle", "component_type": "platform", "version": "4.0.12", "server_id": "server-demo", "system_ids": ["lms-demo"]},
+    {"id": "mariadb-demo", "name": "MariaDB", "product_key": "mariadb", "component_type": "database", "version": "10.6.22", "server_id": "server-demo", "system_ids": ["lms-demo"]},
+    {"id": "php-demo", "name": "PHP", "product_key": "php", "component_type": "runtime", "version": "7.4.33", "server_id": "server-demo", "system_ids": ["lms-demo"]},
+    {"id": "edumy-demo", "name": "Edumy", "product_key": null, "component_type": "theme", "version": "4.0.2", "server_id": "server-demo", "system_ids": ["lms-demo"]},
+    {"id": "botones-demo", "name": "Botones", "product_key": null, "component_type": "plugin", "version": "4.x", "internal_version": "2022020801", "server_id": "server-demo", "system_ids": ["lms-demo"]},
+    {"id": "ubuntu-shop", "name": "Ubuntu", "product_key": null, "component_type": "os", "version": "24.04 LTS", "server_id": "server-shop", "system_ids": ["shop-demo"]},
+    {"id": "wordpress-shop", "name": "WordPress", "product_key": "wordpress", "component_type": "platform", "version": "7.1.5", "server_id": "server-shop", "system_ids": ["shop-demo"]},
+    {"id": "php-shop", "name": "PHP", "product_key": "php", "component_type": "runtime", "version": "8.3.37", "server_id": "server-shop", "system_ids": ["shop-demo"]},
+    {"id": "mariadb-shop", "name": "MariaDB", "product_key": "mariadb", "component_type": "database", "version": "10.11.15", "server_id": "server-shop", "system_ids": ["shop-demo"]},
+    {"id": "woocommerce-shop", "name": "WooCommerce", "product_key": null, "component_type": "plugin", "version": "11.3.2", "server_id": "server-shop", "system_ids": ["shop-demo"]},
+    {"id": "elementor-shop", "name": "Elementor", "product_key": null, "component_type": "plugin", "version": "4.4.3", "server_id": "server-shop", "system_ids": ["shop-demo"]},
+    {"id": "wordfence-shop", "name": "Wordfence", "product_key": null, "component_type": "plugin", "version": "9.2.1", "server_id": "server-shop", "system_ids": ["shop-demo"]},
+    {"id": "smtp-shop", "name": "WP Mail SMTP", "product_key": null, "component_type": "plugin", "version": "4.10.0", "server_id": "server-shop", "system_ids": ["shop-demo"]}
+  ],
+  "dependencies": [
+    {"id": "moodle-usa-ubuntu", "source_id": "moodle-demo", "target_id": "ubuntu-demo"},
+    {"id": "moodle-usa-mariadb", "source_id": "moodle-demo", "target_id": "mariadb-demo"},
+    {"id": "moodle-usa-php", "source_id": "moodle-demo", "target_id": "php-demo"},
+    {"id": "edumy-usa-moodle", "source_id": "edumy-demo", "target_id": "moodle-demo"},
+    {"id": "botones-usa-moodle", "source_id": "botones-demo", "target_id": "moodle-demo"},
+    {"id": "wordpress-usa-php", "source_id": "wordpress-shop", "target_id": "php-shop"},
+    {"id": "wordpress-usa-mariadb", "source_id": "wordpress-shop", "target_id": "mariadb-shop"},
+    {"id": "woo-usa-wordpress", "source_id": "woocommerce-shop", "target_id": "wordpress-shop"},
+    {"id": "elementor-usa-wordpress", "source_id": "elementor-shop", "target_id": "wordpress-shop"},
+    {"id": "wordfence-usa-wordpress", "source_id": "wordfence-shop", "target_id": "wordpress-shop"},
+    {"id": "smtp-usa-wordpress", "source_id": "smtp-shop", "target_id": "wordpress-shop"},
+    {"id": "smtp-usa-php", "source_id": "smtp-shop", "target_id": "php-shop"}
+  ]
+}
