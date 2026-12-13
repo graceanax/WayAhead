@@ -34,6 +34,17 @@ h2 { font-size: 1.38rem; letter-spacing: -.035em; margin: 0; }
 .application-count { margin: .2rem 0 .8rem; color: #6a7f7b; font-size: .8rem; }
 .application-components { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .5rem; }
 .application-card .inventory-item { min-width: 0; padding: .65rem .75rem; background: #fff; }
+.application-card .inventory-item > div { min-width: 0; flex: 1; }
+.component-edit { margin: 0 0 0 auto; padding: .4rem .55rem; font-size: .72rem; white-space: nowrap; background: #e5efeb; color: #165f53; }
+.component-edit:hover { background: #d8e8e1; }
+.scenario-editor { margin: .8rem 0; padding: 1rem; border: 1px solid #cde2d8; border-radius: .8rem; background: #f5fbf7; }
+.scenario-editor h3 { margin: 0; font-size: 1rem; }
+.scenario-list { display: grid; gap: .8rem; }
+.scenario-row { display: grid; gap: .35rem; padding: .75rem; border: 1px solid #dce8e3; border-radius: .65rem; background: #fff; }
+.scenario-row button { justify-self: start; margin: .3rem 0 0; padding: .45rem .65rem; font-size: .8rem; }
+.scenario-summary { margin-top: 1rem; padding: .8rem 1rem; border-radius: .7rem; background: #eff6ff; }
+.scenario-summary h3 { margin: 0 0 .4rem; }
+.scenario-summary ul { margin: .2rem 0 .5rem; }
 .simulation-panel form { max-width: 650px; }
 .simulation-panel .subtle { margin-bottom: .9rem; }
 .server-group { border: 1px solid #dce8e3; border-radius: .85rem; padding: .8rem; background: #fbfdfc; }

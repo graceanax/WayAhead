@@ -41,6 +41,18 @@ window.renderWayAheadImpact = function renderWayAheadImpact(box, data, planBox) 
   summary.append(marker, heading);
   box.append(summary);
 
+  if (data.scenario_changes?.length) {
+    const scenario = impactElement("section", "scenario-summary", "");
+    scenario.append(impactElement("h3", "", "Combinación que probaste"));
+    const list = impactElement("ul", "", "");
+    list.append(impactElement("li", "", `${data.target_name || "Componente principal"}: ${data.current_version} → ${data.target_version}`));
+    for (const item of data.scenario_changes) {
+      list.append(impactElement("li", "", `${item.name}: ${item.current_version} → ${item.target_version}`));
+    }
+    scenario.append(list, impactElement("p", "subtle", "Son versiones de prueba; el inventario guardado conserva las originales."));
+    box.append(scenario);
+  }
+
   const counts = impactElement("div", "impact-counts", "");
   for (const [value, label, tone] of [
     [data.blockers.length, "Cambios necesarios", "danger"],

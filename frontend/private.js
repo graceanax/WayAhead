@@ -26,6 +26,7 @@ const smtpVersion = document.querySelector("#private-smtp-version");
 const smtpSource = document.querySelector("#private-smtp-version-source");
 const resultBox = document.querySelector("#private-result");
 const planBox = document.querySelector("#private-plan-result");
+const scenarioBox = document.querySelector("#private-scenario-editor");
 const alertsPanel = document.querySelector("#private-alerts-panel");
 const alertsBox = document.querySelector("#private-alerts");
 const researchPanel = document.querySelector("#research-panel");
@@ -44,6 +45,7 @@ let currentComponents = [];
 let currentInventory = null;
 let selectedServerId = null;
 let currentAlertsData = null;
+let scenarioEditor;
 
 function setVersionMode() {
   const selected = currentComponents.find((item) => item.id === componentSelect.value);
@@ -169,6 +171,9 @@ function showSignedOut(message) {
   currentInventory = null;
   selectedServerId = null;
   currentAlertsData = null;
+  scenarioEditor = null;
+  scenarioBox.replaceChildren();
+  scenarioBox.hidden = true;
   pendingCsvInventory = null;
   csvSection.hidden = true;
   csvImportButton.hidden = true;
@@ -207,6 +212,9 @@ function showInventory(data) {
   document.querySelector("#private-plan-section").hidden = true;
   currentAlertsData = null;
   currentInventory = data.inventory;
+  scenarioEditor = null;
+  scenarioBox.replaceChildren();
+  scenarioBox.hidden = true;
   selectedServerId = data.inventory.servers.some((item) => item.id === selectedServerId)
     ? selectedServerId : data.inventory.servers[0]?.id;
   inventoryRevision = data.revision;
@@ -252,7 +260,7 @@ function showSelectedServer() {
   window.renderWayAheadInventory(inventoryBox, currentInventory, selectedServerId, (serverId) => {
     selectedServerId = serverId;
     showSelectedServer();
-  });
+  }, (component) => scenarioEditor?.add(component));
   componentSelect.replaceChildren();
   const serverAlias = currentInventory.servers.find((item) => item.id === selectedServerId)?.alias;
   const exampleServer = ["demo-lms", "demo-tienda"].includes(serverAlias);
@@ -269,6 +277,7 @@ function showSelectedServer() {
   const initial = currentComponents.find((item) => item.server_id === selectedServerId &&
     (item.product_key === "moodle" || item.name === "WP Mail SMTP"));
   if (initial) componentSelect.value = initial.id;
+  scenarioEditor = window.createWayAheadScenarioEditor(scenarioBox, currentInventory, componentSelect, phpVersion);
   document.querySelector("#private-impact-section").hidden = true;
   document.querySelector("#private-plan-section").hidden = true;
   resultBox.className = "result empty";
@@ -366,7 +375,7 @@ async function loadInventory() {
   await loadSmtpVersion();
 }
 
-componentSelect.addEventListener("change", setVersionMode);
+componentSelect.addEventListener("change", () => { setVersionMode(); scenarioEditor?.refresh(); });
 
 researchForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -540,7 +549,7 @@ form.addEventListener("submit", async (event) => {
     const data = await privateRequest("/v1/simulations", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ component_id: componentSelect.value, target_version: !phpVersion.hidden ? phpVersion.value : !moodleVersion.hidden ? moodleVersion.value : !smtpVersion.hidden ? smtpVersion.value : versionInput.value.trim() }),
+      body: JSON.stringify({ component_id: componentSelect.value, target_version: !phpVersion.hidden ? phpVersion.value : !moodleVersion.hidden ? moodleVersion.value : !smtpVersion.hidden ? smtpVersion.value : versionInput.value.trim(), drafts: scenarioEditor?.changes() || [] }),
     });
     showSimulation(data);
   } catch {

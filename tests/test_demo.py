@@ -92,6 +92,27 @@ class DemoTests(unittest.TestCase):
         self.assertGreaterEqual(len(newer["blockers"]), 4)
         self.assertNotIn("action_report", newer)
 
+    def test_combined_versions_are_checked_without_changing_inventory(self):
+        before = get_demo_inventory()
+        request = {"routeKey": "POST /demo/simulate", "body": json.dumps({
+            "component_id": "moodle-demo", "target_version": "4.5.17",
+            "drafts": [
+                {"component_id": "php-demo", "version": "8.3.37"},
+                {"component_id": "botones-demo", "version": "4.5", "internal_version": "2025110405"},
+            ],
+        })}
+        response = handle_request(request)
+        result = json.loads(response["body"])
+        self.assertEqual(200, response["statusCode"])
+        self.assertEqual({"moodle-demo"}, {item["component_id"] for item in result["blockers"]})
+        self.assertEqual(2, len(result["scenario_changes"]))
+        self.assertIn("combinación", result["action_report"]["summary"])
+        self.assertNotIn("ai_research", result["action_report"])
+        self.assertEqual(before, get_demo_inventory())
+        request["body"] = json.dumps({"component_id": "moodle-demo", "target_version": "4.5.17",
+                                      "drafts": [{"component_id": "php-shop", "version": "8.3.37"}]})
+        self.assertEqual(422, handle_request(request)["statusCode"])
+
     def test_smtp_update_is_scoped_to_wordpress_server(self):
         release = json.loads(handle_request({"routeKey": "GET /demo/wp-mail-smtp-version"})["body"])
         request = {"routeKey": "POST /demo/simulate", "body": json.dumps({
@@ -119,6 +140,7 @@ class DemoTests(unittest.TestCase):
             with ZipFile(output) as archive:
                 names = set(archive.namelist())
                 self.assertIn("backend/handlers/demo.py", names)
+                self.assertIn("backend/services/scenario.py", names)
                 self.assertIn("data/samples/demo_infra.json", names)
                 self.assertIn("data/research/demo_moodle45_ai.json", names)
                 self.assertNotIn("backend/handlers/api.py", names)

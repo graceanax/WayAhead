@@ -187,6 +187,34 @@ class ApiTests(unittest.TestCase):
         }))
         self.assertEqual(404, status)
 
+    def test_private_combination_uses_only_a_temporary_copy(self):
+        inventory = json.loads((ROOT / "data/samples/demo_infra.json").read_text())
+        status, imported = self.call(event("POST /v1/inventory/import", "user-a", {
+            "expected_revision": 0, "inventory": inventory,
+        }))
+        self.assertEqual(201, status)
+        before = copy.deepcopy(self.ddb.items)
+        moodle = next(item for item in imported["inventory"]["components"] if item["name"] == "Moodle")
+        ids = {item["name"]: item["id"] for item in imported["inventory"]["components"]
+               if item["server_id"] == moodle["server_id"]}
+        with patch("backend.handlers.api.current_php_releases", return_value={
+            "product_key": "php", "source_url": "https://www.php.net/releases/",
+            "consulted_on": "2026-12-13", "releases": [
+                {"version": "8.3.37", "branch": "8.3", "published_on": "2026-11-19"}]}):
+            status, result = self.call(event("POST /v1/simulations", "user-a", {
+                "component_id": ids["Moodle"], "target_version": "4.5.17",
+                "drafts": [{"component_id": ids["PHP"], "version": "8.3.37"},
+                           {"component_id": ids["Botones"], "version": "4.5",
+                            "internal_version": "2025110405"}],
+            }))
+        self.assertEqual(200, status)
+        self.assertEqual({ids["Moodle"]}, {item["component_id"] for item in result["blockers"]})
+        self.assertEqual("Moodle", result["target_name"])
+        self.assertEqual(before, self.ddb.items)
+        self.assertEqual(404, self.call(event("POST /v1/simulations", "user-b", {
+            "component_id": ids["Moodle"], "target_version": "4.5.17", "drafts": [],
+        }))[0])
+
     def test_second_initial_import_conflicts_without_overwrite(self):
         request = event("POST /v1/inventory/import", "user-a", {
             "expected_revision": 0, "inventory": self.fixture,

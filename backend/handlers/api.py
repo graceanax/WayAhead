@@ -10,9 +10,10 @@ from uuid import uuid4
 from backend.services.inventory import normalize_initial_inventory
 from backend.services.alerts import build_support_alerts
 from backend.services.simulation import add_scope, simulate_version_change
+from backend.services.scenario import prepare_scenario
 from backend.services.php_releases import current_php_releases
 from backend.services.moodle_releases import current_moodle_releases
-from backend.services.action_report import build_action_report, build_intermediate_report
+from backend.services.action_report import build_action_report, build_intermediate_report, build_combination_report
 from backend.services.document_research import research_document, validate_research_input
 from backend.services.wordpress_plugin import assess_smtp_update, current_smtp_release
 
@@ -298,7 +299,9 @@ def handle_request(event, ddb, table_name, app_client_ids, bedrock=None):
     if route == "POST /v1/simulations":
         try:
             body = _parse_body(event)
-            if (not isinstance(body, dict) or set(body) != {"component_id", "target_version"} or
+            if (not isinstance(body, dict) or
+                    set(body) not in ({"component_id", "target_version"},
+                                      {"component_id", "target_version", "drafts"}) or
                     not isinstance(body["component_id"], str)):
                 raise ValueError("Contrato de simulación inválido")
             inventory, revision = _read_inventory(ddb, table_name, pk)
@@ -308,12 +311,25 @@ def handle_request(event, ddb, table_name, app_client_ids, bedrock=None):
                 return _error(404, "NOT_FOUND", "Componente no encontrado")
             rules = json.loads(RULES_PATH.read_text(encoding="utf-8"))
             target = next(x for x in inventory["components"] if x["id"] == body["component_id"])
+            scenario, changes = prepare_scenario(inventory, body["component_id"], body.get("drafts"))
             if target["name"] == "WP Mail SMTP":
-                result = assess_smtp_update(inventory, target, body["target_version"], current_smtp_release())
+                result = assess_smtp_update(scenario, target, body["target_version"], current_smtp_release())
             else:
                 result = simulate_version_change(
-                    inventory, body["component_id"], body["target_version"], rules
+                    scenario, body["component_id"], body["target_version"], rules
                 )
+            result["scenario_changes"] = changes
+            result["target_name"] = target["name"]
+            for change in changes:
+                changed = next(item for item in scenario["components"] if item["id"] == change["component_id"])
+                if changed.get("product_key") == "php":
+                    if change["target_version"] not in {item["version"] for item in current_php_releases()["releases"]}:
+                        raise ValueError("Versión PHP no publicada")
+                elif changed["name"] != "Botones":
+                    result["unknowns"].append({"component_id": changed["id"],
+                        "reason": "La versión propuesta de " + changed["name"] + " necesita comprobarse con su fabricante."})
+            if result["unknowns"] and result["result"] == "no_known_conflicts":
+                result["result"] = "unknown"
             if target.get("product_key") == "php":
                 catalog = current_php_releases()
                 if body["target_version"] not in {item["version"] for item in catalog["releases"]}:
@@ -335,6 +351,9 @@ def handle_request(event, ddb, table_name, app_client_ids, bedrock=None):
             elif target.get("product_key") == "moodle" and body["target_version"].startswith("4.1."):
                 result["action_report"] = build_intermediate_report(
                     inventory, body["component_id"], body["target_version"])
+            if changes:
+                result["action_report"] = build_combination_report(
+                    inventory, body["component_id"], body["target_version"], changes)
             add_scope(result, inventory, body["component_id"])
         except OverflowError:
             return _error(413, "TOO_LARGE", "Solicitud demasiado grande")

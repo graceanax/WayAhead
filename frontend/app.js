@@ -10,9 +10,11 @@ const smtpSource = document.querySelector("#smtp-version-source");
 const form = document.querySelector("#simulation-form");
 const resultBox = document.querySelector("#result");
 const planBox = document.querySelector("#plan-result");
+const scenarioBox = document.querySelector("#scenario-editor");
 const apiBase = window.WAY_AHEAD_DEMO_API_BASE || "";
 let inventory;
 let selectedServerId;
+let scenarioEditor;
 
 function setVersionMode() {
   const selected = inventory?.components.find((item) => item.id === componentSelect.value);
@@ -130,7 +132,7 @@ function showSelectedServer() {
   window.renderWayAheadInventory(inventoryList, inventory, selectedServerId, (serverId) => {
     selectedServerId = serverId;
     showSelectedServer();
-  });
+  }, (component) => scenarioEditor?.add(component));
   componentSelect.replaceChildren();
   const demoChoices = inventory.components.filter((item) => item.server_id === selectedServerId &&
     (item.product_key === "moodle" || (item.product_key === "php" && item.server_id === "server-demo") || item.name === "WP Mail SMTP"));
@@ -144,6 +146,7 @@ function showSelectedServer() {
   const initial = inventory.components.find((item) => item.server_id === selectedServerId &&
     (item.product_key === "moodle" || item.name === "WP Mail SMTP"));
   if (initial) componentSelect.value = initial.id;
+  scenarioEditor = window.createWayAheadScenarioEditor(scenarioBox, inventory, componentSelect, phpVersion);
   document.querySelector("#plan-section").hidden = true;
   resultBox.className = "result empty";
   resultBox.textContent = "Selecciona un componente y ejecuta la simulación.";
@@ -170,7 +173,7 @@ async function loadInventory() {
   }
 }
 
-componentSelect.addEventListener("change", setVersionMode);
+componentSelect.addEventListener("change", () => { setVersionMode(); scenarioEditor?.refresh(); });
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -183,7 +186,7 @@ form.addEventListener("submit", async (event) => {
     const response = await fetch(`${apiBase}/demo/simulate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ component_id: componentSelect.value, target_version: !phpVersion.hidden ? phpVersion.value : !moodleVersion.hidden ? moodleVersion.value : !smtpVersion.hidden ? smtpVersion.value : versionInput.value.trim() }),
+      body: JSON.stringify({ component_id: componentSelect.value, target_version: !phpVersion.hidden ? phpVersion.value : !moodleVersion.hidden ? moodleVersion.value : !smtpVersion.hidden ? smtpVersion.value : versionInput.value.trim(), drafts: scenarioEditor?.changes() || [] }),
       cache: "no-store",
     });
     if (!response.ok) throw new Error("Revisa el componente y la versión indicada.");

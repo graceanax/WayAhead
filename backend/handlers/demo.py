@@ -2,14 +2,16 @@
 import base64
 import json
 
-from backend.services.demo import get_demo_inventory, simulate_demo
+from backend.services.demo import get_demo_inventory, RULES
+from backend.services.simulation import simulate_version_change
+from backend.services.scenario import prepare_scenario
 from backend.services.php_releases import current_php_releases
 from backend.services.moodle_releases import current_moodle_releases
-from backend.services.action_report import build_action_report, build_intermediate_report
+from backend.services.action_report import build_action_report, build_intermediate_report, build_combination_report
 from backend.services.simulation import add_scope
 from backend.services.wordpress_plugin import assess_smtp_update, current_smtp_release
 
-MAX_BODY_BYTES = 1024
+MAX_BODY_BYTES = 4096
 HEADERS = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
@@ -62,17 +64,32 @@ def handle_request(event):
     if route == "POST /demo/simulate":
         try:
             data = _body(event)
-            if not isinstance(data, dict) or set(data) != {"component_id", "target_version"}:
+            if (not isinstance(data, dict) or
+                    set(data) not in ({"component_id", "target_version"},
+                                      {"component_id", "target_version", "drafts"})):
                 raise ValueError("Solicitud inválida")
             inventory = get_demo_inventory()
             target = next((item for item in inventory["components"]
                            if item["id"] == data["component_id"]), None)
             if target is None:
                 raise ValueError("Componente inexistente")
+            scenario, changes = prepare_scenario(inventory, data["component_id"], data.get("drafts"))
             if target["name"] == "WP Mail SMTP":
-                result = assess_smtp_update(inventory, target, data["target_version"], current_smtp_release())
+                result = assess_smtp_update(scenario, target, data["target_version"], current_smtp_release())
             else:
-                result = simulate_demo(data["component_id"], data["target_version"])
+                result = simulate_version_change(scenario, data["component_id"], data["target_version"], RULES)
+            result["scenario_changes"] = changes
+            result["target_name"] = target["name"]
+            for change in changes:
+                changed = next(item for item in scenario["components"] if item["id"] == change["component_id"])
+                if changed.get("product_key") == "php":
+                    if change["target_version"] not in {item["version"] for item in current_php_releases()["releases"]}:
+                        raise ValueError("Versión PHP no publicada")
+                elif changed["name"] != "Botones":
+                    result["unknowns"].append({"component_id": changed["id"],
+                        "reason": "La versión propuesta de " + changed["name"] + " necesita comprobarse con su fabricante."})
+            if result["unknowns"] and result["result"] == "no_known_conflicts":
+                result["result"] = "unknown"
             if target.get("product_key") == "php":
                 catalog = current_php_releases()
                 if data["target_version"] not in {item["version"] for item in catalog["releases"]}:
@@ -94,6 +111,9 @@ def handle_request(event):
             elif target.get("product_key") == "moodle" and data["target_version"].startswith("4.1."):
                 result["action_report"] = build_intermediate_report(
                     inventory, data["component_id"], data["target_version"])
+            if changes:
+                result["action_report"] = build_combination_report(
+                    inventory, data["component_id"], data["target_version"], changes)
             add_scope(result, inventory, data["component_id"])
             return _response(200, result)
         except (ValueError, TypeError, UnicodeError, RecursionError, base64.binascii.Error):

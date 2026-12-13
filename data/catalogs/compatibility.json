@@ -26,5 +26,14 @@
     "supported_target_branches": ["4.0", "4.1"],
     "provenance": "official",
     "reference": "https://marketplace.moodle.com/plugins/format_buttons/versions"
+  },
+  {
+    "id": "botones-2025110405-moodle",
+    "source_name": "Botones",
+    "source_internal_version": "2025110405",
+    "target_product": "moodle",
+    "supported_target_branches": ["4.5"],
+    "provenance": "official",
+    "reference": "https://marketplace.moodle.com/plugins/format_buttons/versions"
   }
 ]

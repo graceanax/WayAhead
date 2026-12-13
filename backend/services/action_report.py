@@ -14,6 +14,32 @@ MOODLE_BACKUP = "https://docs.moodle.org/503/en/Site_backup"
 PHP_EOL = "https://www.php.net/eol.php"
 AI_RESEARCH_PATH = Path(__file__).resolve().parents[2] / "data/research/demo_moodle45_ai.json"
 
+def build_combination_report(inventory, component_id, target_version, changes):
+    """Explica cómo probar una combinación propuesta sin darla por aprobada."""
+    target = next(item for item in inventory["components"] if item["id"] == component_id)
+    is_moodle = target.get("product_key") == "moodle"
+    backup = MOODLE_BACKUP if is_moodle else "https://developer.wordpress.org/advanced-administration/security/backup/"
+    steps = [{"title": "Guardar una copia completa", "detail": (
+        "Respaldar archivos y base de datos. Hacer las pruebas en una copia del sitio, no en producción."),
+        "source_url": backup, "source_label": "Cómo hacer el respaldo"}]
+    if is_moodle and version_branch(target["version"]) == "4.0" and version_branch(target_version) == "4.5":
+        steps.append({"title": "Probar primero Moodle 4.1", "detail": (
+            "Desde Moodle " + target["version"] +
+            " probar un paso por Moodle 4.1.2 o posterior. Es una etapa temporal; después continuar a 4.5."),
+            "source_url": MOODLE_45})
+    selected = ", ".join(item["name"] + " " + item["target_version"] for item in changes)
+    steps.append({"title": "Preparar la combinación elegida", "detail": (
+        "En la copia, preparar " + selected + ". Comprobar el orden de los cambios con la documentación "
+        "de cada producto; una versión puede requerir ajustes antes de instalar otra."),
+        "source_url": BOTONES if any(item["name"] == "Botones" for item in changes) else None})
+    steps.append({"title": "Probar el destino completo", "detail": (
+        "Probar " + target["name"] + " " + target_version + " junto con las versiones propuestas. "
+        "Revisar acceso, funciones principales, plugins y registros de errores; resolver los avisos antes de aplicar nada."),
+        "source_url": MOODLE_45 if is_moodle and version_branch(target_version) == "4.5" else None})
+    return {"title": "Ruta de prueba de la combinación", "status": "requires_testing",
+            "summary": "Estos pasos corresponden a las versiones que elegiste para simular; no confirman que toda la combinación sea compatible.",
+            "steps": steps, "ready_to_apply": False}
+
 def _related_pair(inventory, component_id):
     by_id = {item["id"]: item for item in inventory["components"]}
     target = by_id.get(component_id) if component_id else None

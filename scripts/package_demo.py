@@ -13,6 +13,7 @@ DEMO_FILES = [
     "backend/services/__init__.py",
     "backend/services/demo.py",
     "backend/services/simulation.py",
+    "backend/services/scenario.py",
     "backend/services/php_releases.py",
     "backend/services/moodle_releases.py",
     "backend/services/action_report.py",
