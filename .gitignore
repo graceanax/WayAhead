@@ -6,6 +6,8 @@ __pycache__/
 .aws-sam/
 .pytest_cache/
 data/private/
+node_modules/
+frontend/private.bundle.js
 
 # macOS
 .DS_Store
