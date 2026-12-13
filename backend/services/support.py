@@ -36,8 +36,9 @@ def evaluate_support(product_key, version, catalog, as_of, near_end_days=90):
         raise ValueError("Ciclo duplicado en el catálogo")
     source = {
         "url": product.get("source_url"),
+        "policy_url": product.get("policy_url"),
         "consulted_on": product.get("consulted_on"),
-        "kind": "snapshot",
+        "kind": product.get("source_kind", "snapshot"),
     }
     if not cycles:
         return {
@@ -49,6 +50,7 @@ def evaluate_support(product_key, version, catalog, as_of, near_end_days=90):
         }
 
     cycle = cycles[0]
+    source["url"] = cycle.get("source_url", source["url"])
     try:
         active_until = date.fromisoformat(cycle["active_until"])
         security_until = date.fromisoformat(cycle["security_until"])
@@ -61,6 +63,8 @@ def evaluate_support(product_key, version, catalog, as_of, near_end_days=90):
         status = "ended"
         phase = "ended"
         reason = "Terminó el soporte de seguridad de esta rama"
+        if product_key == "php":
+            source["policy_url"] = "https://www.php.net/eol.php"
     else:
         phase = "active" if as_of <= active_until else "security_only"
         days_left = (security_until - as_of).days

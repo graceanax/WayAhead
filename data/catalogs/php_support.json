@@ -5,6 +5,7 @@
       "source_url": "https://www.php.net/supported-versions.php",
       "consulted_on": "2026-12-12",
       "releases": [
+        {"branch": "7.4", "active_until": "2021-11-28", "security_until": "2022-11-28", "source_url": "https://www.php.net/eol.php"},
         {"branch": "8.2", "active_until": "2024-12-31", "security_until": "2026-12-31"},
         {"branch": "8.3", "active_until": "2025-12-31", "security_until": "2027-12-31"},
         {"branch": "8.4", "active_until": "2026-12-31", "security_until": "2028-12-31"}

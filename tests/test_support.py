@@ -26,13 +26,19 @@ class SupportTests(unittest.TestCase):
 
         self.assertEqual("ended", finding["status"])
 
+    def test_php_74_is_ended_with_official_eol_reference(self):
+        finding = evaluate_support("php", "7.4.33", self.catalog, date(2026, 12, 13))
+        self.assertEqual("ended", finding["status"])
+        self.assertEqual("https://www.php.net/eol.php", finding["source"]["url"])
+        self.assertEqual("https://www.php.net/eol.php", finding["source"]["policy_url"])
+
     def test_unknown_branch_is_not_called_supported(self):
         finding = evaluate_support("php", "9.0.0", self.catalog, date(2026, 12, 12))
 
         self.assertEqual("unknown", finding["status"])
 
     def test_corrupt_dates_are_rejected(self):
-        self.catalog["products"][0]["releases"][0]["security_until"] = "invalid"
+        next(x for x in self.catalog["products"][0]["releases"] if x["branch"] == "8.2")["security_until"] = "invalid"
 
         with self.assertRaisesRegex(ValueError, "Fechas"):
             evaluate_support("php", "8.2.36", self.catalog, date(2026, 12, 12))
