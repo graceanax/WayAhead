@@ -1,0 +1,31 @@
+record_type,id,alias,server_id,system_ids,product_key,component_type,version,internal_version,source_id,target_id
+SERVER,server-demo,demo-lms,,,,,,,,
+SYSTEM,lms-demo,LMS demo,server-demo,,,,,,,
+SERVER,server-shop,demo-tienda,,,,,,,,
+SYSTEM,shop-demo,Tienda WordPress,server-shop,,,,,,,
+COMPONENT,ubuntu-demo,Ubuntu,server-demo,lms-demo,,os,22.04.5 LTS,,,
+COMPONENT,moodle-demo,Moodle,server-demo,lms-demo,moodle,platform,4.0.12,,,
+COMPONENT,mariadb-demo,MariaDB,server-demo,lms-demo,mariadb,database,10.6.22,,,
+COMPONENT,php-demo,PHP,server-demo,lms-demo,php,runtime,7.4.33,,,
+COMPONENT,edumy-demo,Edumy,server-demo,lms-demo,,theme,4.0.2,,,
+COMPONENT,botones-demo,Botones,server-demo,lms-demo,,plugin,4.x,2022020801,,
+COMPONENT,ubuntu-shop,Ubuntu,server-shop,shop-demo,,os,24.04 LTS,,,
+COMPONENT,wordpress-shop,WordPress,server-shop,shop-demo,wordpress,platform,7.1.5,,,
+COMPONENT,php-shop,PHP,server-shop,shop-demo,php,runtime,8.3.37,,,
+COMPONENT,mariadb-shop,MariaDB,server-shop,shop-demo,mariadb,database,10.11.15,,,
+COMPONENT,woocommerce-shop,WooCommerce,server-shop,shop-demo,,plugin,11.3.2,,,
+COMPONENT,elementor-shop,Elementor,server-shop,shop-demo,,plugin,4.4.3,,,
+COMPONENT,wordfence-shop,Wordfence,server-shop,shop-demo,,plugin,9.2.1,,,
+COMPONENT,smtp-shop,WP Mail SMTP,server-shop,shop-demo,,plugin,4.10.0,,,
+DEPENDENCY,moodle-usa-ubuntu,,,,,,,,moodle-demo,ubuntu-demo
+DEPENDENCY,moodle-usa-mariadb,,,,,,,,moodle-demo,mariadb-demo
+DEPENDENCY,moodle-usa-php,,,,,,,,moodle-demo,php-demo
+DEPENDENCY,edumy-usa-moodle,,,,,,,,edumy-demo,moodle-demo
+DEPENDENCY,botones-usa-moodle,,,,,,,,botones-demo,moodle-demo
+DEPENDENCY,wordpress-usa-php,,,,,,,,wordpress-shop,php-shop
+DEPENDENCY,wordpress-usa-mariadb,,,,,,,,wordpress-shop,mariadb-shop
+DEPENDENCY,woo-usa-wordpress,,,,,,,,woocommerce-shop,wordpress-shop
+DEPENDENCY,elementor-usa-wordpress,,,,,,,,elementor-shop,wordpress-shop
+DEPENDENCY,wordfence-usa-wordpress,,,,,,,,wordfence-shop,wordpress-shop
+DEPENDENCY,smtp-usa-wordpress,,,,,,,,smtp-shop,wordpress-shop
+DEPENDENCY,smtp-usa-php,,,,,,,,smtp-shop,php-shop

@@ -1,0 +1,16 @@
+{
+  "name": "wayahead-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:private": "esbuild frontend/private.js --bundle --format=iife --platform=browser --target=es2020 --outfile=frontend/private.bundle.js",
+    "test:csv": "node --test tests/test_csv.mjs"
+  },
+  "dependencies": {
+    "oidc-client-ts": "3.5.0",
+    "papaparse": "5.7.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,124 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Demo pública de WayAhead con datos ficticios y sin acceso al inventario privado.
+Parameters:
+  DemoOrigin:
+    Type: String
+    Description: Origen HTTPS exacto de la página publicada.
+    AllowedPattern: '^https://[a-z0-9.-]+$'
+Resources:
+  DemoLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/wayahead-demo
+      RetentionInDays: 7
+  DemoRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-own-logs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !GetAtt DemoLogGroup.Arn
+  DemoFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: DemoLogGroup
+    Properties:
+      FunctionName: wayahead-demo
+      Runtime: python3.12
+      Handler: backend.handlers.demo.handler
+      MemorySize: 128
+      Timeout: 15
+      Role: !GetAtt DemoRole.Arn
+      Code:
+        ZipFile: |
+          def handler(event, context):
+              return {"statusCode": 503, "body": "Demo pending"}
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: wayahead-public-demo
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref DemoOrigin
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - content-type
+        MaxAge: 3600
+  DemoIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt DemoFunction.Arn
+      PayloadFormatVersion: '2.0'
+  GetDemoRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /demo/inventory'
+      Target: !Sub 'integrations/${DemoIntegration}'
+      AuthorizationType: NONE
+  GetDemoVersionsRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /demo/versions'
+      Target: !Sub 'integrations/${DemoIntegration}'
+      AuthorizationType: NONE
+  GetDemoMoodleVersionsRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /demo/moodle-versions'
+      Target: !Sub 'integrations/${DemoIntegration}'
+  GetDemoSmtpVersionRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /demo/wp-mail-smtp-version'
+      Target: !Sub 'integrations/${DemoIntegration}'
+      AuthorizationType: NONE
+  SimulateDemoRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'POST /demo/simulate'
+      Target: !Sub 'integrations/${DemoIntegration}'
+      AuthorizationType: NONE
+  DefaultStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: '$default'
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 1
+        ThrottlingBurstLimit: 3
+  InvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref DemoFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*/demo/*'
+Outputs:
+  DemoApiUrl:
+    Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  DemoFunctionName:
+    Value: !Ref DemoFunction

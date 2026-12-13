@@ -1,0 +1,49 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Prueba inicial de WayAhead con una función Lambda privada.
+
+Resources:
+  PocLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/wayahead-poc
+      RetentionInDays: 7
+
+  PocRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-own-logs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !GetAtt PocLogGroup.Arn
+
+  PocFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: PocLogGroup
+    Properties:
+      FunctionName: wayahead-poc
+      Runtime: python3.12
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 5
+      Role: !GetAtt PocRole.Arn
+      Code:
+        ZipFile: |
+          def handler(event, context):
+              return {"statusCode": 200, "body": "ok"}
+
+Outputs:
+  FunctionName:
+    Value: !Ref PocFunction

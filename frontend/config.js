@@ -1,0 +1,1 @@
+window.WAY_AHEAD_DEMO_API_BASE = "";
