@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "servers": [{"id": "server-demo", "alias": "Servidor demo"}],
+  "systems": [{"id": "campus-demo", "alias": "Campus demo", "server_id": "server-demo"}],
+  "components": [
+    {"id": "moodle-demo", "name": "Moodle", "product_key": "moodle", "version": "4.5.17", "server_id": "server-demo", "system_ids": ["campus-demo"]},
+    {"id": "php-demo", "name": "PHP", "product_key": "php", "version": "8.2.36", "server_id": "server-demo", "system_ids": ["campus-demo"]},
+    {"id": "tema-demo", "name": "Tema ficticio", "product_key": null, "version": "2.0", "server_id": "server-demo", "system_ids": ["campus-demo"]}
+  ],
+  "dependencies": [
+    {"id": "moodle-usa-php", "source_id": "moodle-demo", "target_id": "php-demo"},
+    {"id": "tema-usa-moodle", "source_id": "tema-demo", "target_id": "moodle-demo"}
+  ]
+}
