@@ -52,6 +52,16 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Esquema"):
             normalize_initial_inventory(self.data)
 
+    def test_demo_lms_keeps_theme_plugin_and_internal_version(self):
+        sample = json.loads((ROOT / "data/samples/demo_lms.json").read_text())
+        normalized = normalize_initial_inventory(sample)
+        ubuntu = next(x for x in normalized["components"] if x["name"] == "Ubuntu")
+        botones = next(x for x in normalized["components"] if x["name"] == "Botones")
+        self.assertEqual("22.04.5 LTS", ubuntu["version"])
+        self.assertEqual("plugin", botones["component_type"])
+        self.assertEqual("4.x", botones["version"])
+        self.assertEqual("2022020801", botones["internal_version"])
+
 
 if __name__ == "__main__":
     unittest.main()

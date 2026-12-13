@@ -10,6 +10,7 @@ from backend.models.versions import version_branch
 BAD_TEXT = re.compile(r"[<>\x00-\x1f\x7f]")
 FORMULA_START = re.compile(r"^[\s]*[=+@-]")
 PRODUCTS = {"moodle", "php", "wordpress", "mariadb"}
+COMPONENT_TYPES = {"os", "platform", "database", "runtime", "theme", "plugin", "other"}
 LIMITS = {"servers": 100, "systems": 200, "components": 500, "dependencies": 1000}
 
 
@@ -52,11 +53,16 @@ def normalize_initial_inventory(data):
     dependencies = _records(data, "dependencies")
     server_ids = _id_map(servers, {"id", "alias"}, "Servidor")
     system_ids = _id_map(systems, {"id", "alias", "server_id"}, "Sistema")
-    component_ids = _id_map(
-        components,
-        {"id", "name", "product_key", "version", "server_id", "system_ids"},
-        "Componente",
-    )
+    component_keys = {"id", "name", "product_key", "version", "server_id", "system_ids"}
+    component_ids = {}
+    for item in components:
+        if (not isinstance(item, dict) or not component_keys <= set(item) or
+                not set(item) <= component_keys | {"component_type", "internal_version"}):
+            raise ValueError("Componente con campos inválidos")
+        local_id = _text(item["id"], "ID")
+        if len(local_id) > 64 or local_id in component_ids:
+            raise ValueError("Componente con ID duplicado o excesivo")
+        component_ids[local_id] = uuid4().hex
     dependency_ids = _id_map(
         dependencies, {"id", "source_id", "target_id"}, "Dependencia"
     )
@@ -100,15 +106,32 @@ def normalize_initial_inventory(data):
             raise ValueError("Producto no cubierto en esta primera importación")
         if not isinstance(item["version"], str) or len(item["version"]) > 64:
             raise ValueError("Versión inválida")
-        version_branch(item["version"])
-        normalized_components.append({
+        _text(item["version"], "Versión")
+        if product_key is not None:
+            version_branch(item["version"])
+        component_type = item.get("component_type")
+        if component_type is not None and (
+            not isinstance(component_type, str) or component_type not in COMPONENT_TYPES
+        ):
+            raise ValueError("Tipo de componente inválido")
+        internal_version = item.get("internal_version")
+        if internal_version is not None:
+            if not isinstance(internal_version, str) or len(internal_version) > 64:
+                raise ValueError("Versión interna inválida")
+            _text(internal_version, "Versión interna")
+        normalized = {
             "id": component_ids[item["id"]],
             "name": _text(item["name"], "Nombre"),
             "product_key": product_key,
             "version": item["version"],
             "server_id": server_ids[item["server_id"]],
             "system_ids": [system_ids[x] for x in item["system_ids"]],
-        })
+        }
+        if component_type is not None:
+            normalized["component_type"] = component_type
+        if internal_version is not None:
+            normalized["internal_version"] = internal_version
+        normalized_components.append(normalized)
 
     normalized_dependencies = []
     for item in dependencies:
