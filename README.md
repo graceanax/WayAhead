@@ -4,7 +4,7 @@
 
 **[Explorar la demo completa sin cuenta →](https://demo.d1sb6d4cptbuuo.amplifyapp.com/demo.html)** · [Simulador rápido](https://demo.d1sb6d4cptbuuo.amplifyapp.com/) · [Espacio privado por invitación](https://demo.d1sb6d4cptbuuo.amplifyapp.com/private.html)
 
-Hackathon AWS desde Cero 2026 · Reto 5 · Productividad laboral
+Hackathon AWS desde Cero 2026 · Reto 5 · Productividad laboral · Equipo **Individual L638**
 
 ![Panel de WayAhead con dos servidores de ejemplo y una alerta por fin de soporte de PHP](docs/img/panel.png)
 
