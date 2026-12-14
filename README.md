@@ -29,21 +29,24 @@ Hackathon AWS desde Cero 2026 · Reto 5 · Productividad laboral
 
 ## Cómo funciona en AWS
 
-```mermaid
-flowchart LR
-  A[Administrador] --> B[Amplify]
-  B --> C[API Gateway pública]
-  C --> D[Lambda de demo]
-  B --> E[Cognito]
-  B -->|JWT| F[API Gateway privada]
-  F --> G[Lambda privada]
-  G --> H[(DynamoDB)]
-  I[EventBridge Scheduler] --> J[Lambda de soporte PHP]
-  J --> H
-  D --> K[Fuentes de versiones]
-  G --> K
-  G -->|Investigación por API| L[Amazon Bedrock]
-```
+![Arquitectura de WayAhead en AWS con los flujos de demo, cuenta privada y actualización diaria de PHP](docs/img/arquitectura.png)
+
+La interfaz alojada en Amplify permite entrar a la **demo sin cuenta** o iniciar sesión con Cognito. En el espacio privado, el navegador envía el token a API Gateway. La tarea diaria actualiza el catálogo de PHP que se usa para calcular alertas.
+
+### Tecnologías de AWS
+
+| Servicio | Uso en WayAhead |
+|---|---|
+| AWS Amplify Hosting | Publica el simulador y el panel web. |
+| Amazon Cognito | Gestiona el acceso por invitación y emite los tokens de sesión. |
+| Amazon API Gateway | Expone las API de demo y privada y valida los tokens de las rutas protegidas. |
+| AWS Lambda | Ejecuta las simulaciones, consulta versiones y actualiza el catálogo de soporte. |
+| Amazon DynamoDB | Guarda los inventarios por cuenta y el catálogo compartido de PHP. |
+| Amazon Bedrock · Amazon Nova Micro | Analiza documentación técnica en la API privada y genera el análisis incluido en la demo. |
+| Amazon EventBridge Scheduler | Programa la actualización diaria del soporte de PHP. |
+| AWS CloudFormation | Define las API, la autenticación y la tarea programada mediante [plantillas](infrastructure/). |
+| AWS Identity and Access Management (IAM) | Define los permisos de las funciones y del programador. |
+| Amazon CloudWatch Logs | Registra la ejecución de las funciones Lambda. |
 
 El motor evalúa reglas y dependencias sobre una copia del inventario. El ejemplo de Moodle 4.5 incluye un análisis preparado con **Amazon Nova Micro en Bedrock**, con fecha y fuentes. Se reutiliza en ese escenario sin invocar el modelo en cada visita.
 

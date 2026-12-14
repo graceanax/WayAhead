@@ -23,3 +23,7 @@
 La API consulta PHP.net, Moodle y WordPress.org para ofrecer versiones. El análisis de Moodle 4.5 incluido en la demo se genera por separado con [este script](../scripts/generate_demo_insight.py).
 
 EventBridge Scheduler programa la consulta diaria a endoflife.date a las 12:00 UTC con una ventana de 15 minutos. Lambda actualiza el catálogo de soporte de PHP en DynamoDB. Las alertas privadas se calculan al consultarlas. El ejemplo público se prepara al empaquetar la demo.
+
+## Actualizar el diagrama
+
+Para actualizar la imagen del README, exporta el diagrama de Eraser en PNG y reemplaza [arquitectura.png](img/arquitectura.png).
