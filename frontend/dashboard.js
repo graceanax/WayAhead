@@ -23,7 +23,7 @@ export function dashboard(request) {
   let catalogsLoaded = false;
 
   const headings = { home: "Resumen", infra: "Servidores y aplicaciones", sim: "Prueba de versiones",
-    alerts: "Estado de soporte", import: "Importar inventario de prueba" };
+    alerts: "Estado de soporte", import: request ? "Importar inventario de prueba" : "Revisar CSV de prueba" };
 
   function navigate(key, focus = true) {
     for (const item of pages) {

@@ -208,7 +208,15 @@ class DemoTests(unittest.TestCase):
                   "4bp8fmc3rqscc71ehqnqidgtjk",
                   "https://wayahead-demo.auth.us-east-2.amazoncognito.com")
             with ZipFile(output) as archive:
-                self.assertEqual({"index.html", "app.js", "inventory-view.js", "impact.js", "styles.css", "private.html", "private.bundle.js", "inventory-template.csv", "config.js", "private-config.js", "customHttp.yml"}, set(archive.namelist()))
+                self.assertEqual({"demo.html", "preview.bundle.js", "demo-example.json", "index.html", "app.js", "inventory-view.js", "impact.js", "styles.css", "private.html", "private.bundle.js", "inventory-template.csv", "config.js", "private-config.js", "customHttp.yml"}, set(archive.namelist()))
+                demo = archive.read("demo.html").decode()
+                self.assertIn("/preview.bundle.js", demo)
+                for private in ["/private-config.js", "private.bundle.js", "Cognito", "delete-inventory", "csv-import"]:
+                    self.assertNotIn(private, demo)
+                self.assertNotIn(b"/v1/", archive.read("preview.bundle.js"))
+                sample = json.loads(archive.read("demo-example.json"))
+                self.assertEqual(get_demo_inventory(), sample["inventory"])
+                self.assertTrue(sample["alerts"]["alerts"])
                 self.assertIn("connect-src 'self' https://example123.execute-api.us-east-2.amazonaws.com", archive.read("customHttp.yml").decode())
                 self.assertIn("https://cognito-idp.us-east-2.amazonaws.com", archive.read("customHttp.yml").decode())
                 self.assertNotIn("wayahead-private", archive.read("config.js").decode())

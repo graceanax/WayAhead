@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:private": "esbuild frontend/private.js --bundle --format=iife --platform=browser --target=es2020 --outfile=frontend/private.bundle.js",
+    "build:private": "esbuild frontend/private.js --bundle --format=iife --platform=browser --target=es2020 --outfile=frontend/private.bundle.js && esbuild frontend/preview.js --bundle --format=iife --platform=browser --target=es2020 --outfile=frontend/preview.bundle.js",
     "test:csv": "node --test tests/test_csv.mjs"
   },
   "dependencies": {

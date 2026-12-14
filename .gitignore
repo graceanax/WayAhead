@@ -8,6 +8,7 @@ __pycache__/
 data/private/
 node_modules/
 frontend/private.bundle.js
+frontend/preview.bundle.js
 
 # macOS
 .DS_Store

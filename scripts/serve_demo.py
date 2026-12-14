@@ -1,8 +1,6 @@
 """Muestra una demo local que solo usa datos ficticios."""
 import json
-from datetime import date
-from backend.services.alerts import build_support_alerts
-from backend.services.demo import get_demo_inventory
+from scripts.build_frontend import demo_page, demo_example
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -15,8 +13,7 @@ FILES = {
     "/private.html": ("private.html", "text/html; charset=utf-8"),
     "/private-config.js": ("private-config.js", "text/javascript; charset=utf-8"),
     "/private.bundle.js": ("private.bundle.js", "text/javascript; charset=utf-8"),
-    "/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8"),
-    "/preview.js": ("preview.js", "text/javascript; charset=utf-8"),
+    "/preview.bundle.js": ("preview.bundle.js", "text/javascript; charset=utf-8"),
     "/inventory-template.csv": ("inventory-template.csv", "text/csv; charset=utf-8"),
     "/impact.js": ("impact.js", "text/javascript; charset=utf-8"),
     "/inventory-view.js": ("inventory-view.js", "text/javascript; charset=utf-8"),
@@ -45,15 +42,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(value, ensure_ascii=False).encode("utf-8"))
 
     def do_GET(self):
-        if self.path == "/preview":
-            page = (FRONTEND / "private.html").read_text(encoding="utf-8")
-            page = page.replace('src="/private.bundle.js" defer', 'src="/preview.js" type="module"')
-            self._send(200, page.encode(), "text/html; charset=utf-8")
-        elif self.path == "/preview/alerts":
-            catalog = json.loads((ROOT / "data/catalogs/php_support.json").read_text())
-            result = build_support_alerts(get_demo_inventory(), catalog, date.today())
-            result["catalog"] = {"consulted_on": catalog["products"][0]["consulted_on"]}
-            self._json(200, result)
+        if self.path in ("/preview", "/demo.html"):
+            self._send(200, demo_page().encode(), "text/html; charset=utf-8")
+        elif self.path == "/demo-example.json":
+            self._json(200, demo_example())
         elif self.path.startswith("/demo/"):
             response = handle_request({"routeKey": "GET " + self.path})
             self._send(response["statusCode"], response["body"].encode())

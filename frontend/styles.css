@@ -409,3 +409,11 @@ button.map-node:hover { border-color: #087969; background: #e9faf6; }
   .checks td:nth-child(n+3) { grid-column: 1/-1; }
   .checks td:last-child { color: #344d61; }
 }
+.demo-entry { display: flex; align-items: center; gap: 1rem; }
+.demo-entry .access:first-child { background: #08685f; color: white; padding: .7rem 1rem; border-radius: .65rem; }
+@media (max-width: 650px) {
+  .demo:not(.private-app) .site-header { flex-wrap: wrap; gap: .65rem; }
+  .demo-entry { flex: 1 0 100%; justify-content: space-between; gap: .35rem; }
+  .demo-entry .access { font-size: .77rem; }
+  .demo-entry .access:first-child { padding: .65rem; }
+}
