@@ -16,6 +16,22 @@ Hackathon AWS desde Cero 2026 · Reto 5 · Productividad laboral
 
 ¿Por qué sigue apareciendo un bloqueo? Aunque cambies PHP y Botones, el campus parte de Moodle 4.0.12. [Moodle 4.5 exige partir de 4.1.2 o posterior](https://moodledev.io/general/releases/4.5). El plan explica cómo ensayar el paso intermedio después de respaldar y restaurar una copia.
 
+## Innovación
+
+WayAhead permite **probar varios cambios juntos y ver qué sigue bloqueando la actualización**. En el ejemplo de Moodle, el administrador puede ajustar PHP y Botones y descubrir que aún necesita una versión intermedia del campus. Así puede decidir qué probar primero en una copia del servidor.
+
+| Tarea | Revisión manual | Con WayAhead |
+|---|---|---|
+| Evaluar una combinación | Cruzar los requisitos de cada versión con el inventario. | Comparar los cambios en una matriz con enlaces a las fuentes. |
+| Revisar un plugin | Interpretar hasta qué versión lo probó su autor. | Distinguir un requisito incumplido de una combinación pendiente de prueba. |
+| Preparar otro escenario | Volver a revisar las dependencias afectadas. | Ajustar una versión y repetir la simulación sin alterar el inventario. |
+
+## Impacto en la productividad
+
+En una pyme, la misma persona puede mantener el campus y la tienda. Al reunir inventario, requisitos y recomendaciones, WayAhead busca reducir el tiempo que dedica a recopilar información y dejarle más tiempo para probar funciones críticas, como completar una compra.
+
+**¿Cómo medirlo?** Prepara el plan de actualización de Moodle 4.0.12 a 4.5 primero de forma manual y después con WayAhead. Compara los minutos invertidos y los requisitos omitidos en cada plan. Aún no contamos con una medición de ahorro. Consulta el [método de evaluación](docs/01-proyecto.md#cómo-medir-el-ahorro-de-tiempo).
+
 ## Qué puedes investigar
 
 | Pregunta | Dónde encontrar la respuesta |
