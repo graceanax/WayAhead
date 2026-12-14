@@ -8,6 +8,12 @@ Hackathon AWS desde Cero 2026 · Reto 5 · Productividad laboral · Equipo **Ind
 
 ![Panel de WayAhead con dos servidores de ejemplo y una alerta por fin de soporte de PHP](docs/img/panel.png)
 
+## Video de presentación
+
+[![Ver la presentación y demostración de WayAhead](https://img.youtube.com/vi/1-9lfujfIH0/hqdefault.jpg)](https://youtu.be/1-9lfujfIH0)
+
+[Ver el video en YouTube →](https://youtu.be/1-9lfujfIH0)
+
 ## Prueba una actualización en tres pasos
 
 1. Abre la demo y entra en **Simulador**. Elige el servidor `demo-lms` y la aplicación **Campus Moodle**.
