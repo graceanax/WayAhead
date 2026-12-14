@@ -1,12 +1,6 @@
 "use strict";
 
-window.wayAheadComponentLocation = function wayAheadComponentLocation(data, component) {
-  const server = data.servers.find((item) => item.id === component.server_id);
-  const systems = data.systems.filter((item) => component.system_ids.includes(item.id));
-  return `${server?.alias || "Servidor sin nombre"} / ${systems.map((item) => item.alias).join(", ") || "Sin aplicación"}`;
-};
-
-window.renderWayAheadInventory = function renderWayAheadInventory(box, data, selectedServerId, onSelect, onEdit) {
+window.renderWayAheadInventory = function renderWayAheadInventory(box, data, selectedServerId, onSelect) {
   box.replaceChildren();
   const types = { os: "Sistema operativo", platform: "Plataforma", database: "Base de datos",
                   runtime: "Entorno", theme: "Tema", plugin: "Plugin" };
@@ -67,102 +61,10 @@ window.renderWayAheadInventory = function renderWayAheadInventory(box, data, sel
         + (component.internal_version ? ` · interna ${component.internal_version}` : "");
       detail.append(name, meta);
       row.append(detail);
-      if (onEdit) {
-        const edit = document.createElement("button");
-        edit.type = "button";
-        edit.className = "component-edit";
-        edit.textContent = "Probar versión";
-        edit.setAttribute("aria-label", `Probar otra versión de ${component.name}`);
-        edit.addEventListener("click", () => onEdit(component));
-        row.append(edit);
-      }
       rows.append(row);
     }
     app.append(rows);
     grid.append(app);
   }
   box.append(grid);
-};
-
-window.createWayAheadScenarioEditor = function createWayAheadScenarioEditor(box, inventory, primarySelect, phpSelect) {
-  const drafts = new Map();
-  const byId = new Map(inventory.components.map((item) => [item.id, item]));
-  const getChanges = () => [...drafts].map(([componentId, control]) => {
-    const item = byId.get(componentId);
-    const version = control.value.trim();
-    return { component_id: componentId, version,
-      ...(item.name === "Botones" && version === "4.5" ? { internal_version: "2025110405" } : {}) };
-  }).filter((draft) => draft.version && draft.version !== byId.get(draft.component_id).version);
-  const refresh = () => {
-    box.hidden = !drafts.size;
-    for (const [id, control] of drafts) {
-      if (id === primarySelect.value) {
-        control.closest(".scenario-row")?.remove();
-        drafts.delete(id);
-      }
-    }
-    box.hidden = !drafts.size;
-  };
-  box.replaceChildren();
-  box.append(Object.assign(document.createElement("h3"), { textContent: "Combina otros cambios" }),
-    Object.assign(document.createElement("p"), { className: "subtle",
-      textContent: "Estas versiones son solo para la prueba. La aplicación no modifica el inventario." }));
-  const list = document.createElement("div");
-  list.className = "scenario-list";
-  box.append(list);
-  box.hidden = true;
-  return {
-    add(item) {
-      if (item.id === primarySelect.value) {
-        primarySelect.scrollIntoView({ behavior: "smooth", block: "center" });
-        return;
-      }
-      if (drafts.has(item.id)) {
-        drafts.get(item.id).focus();
-        return;
-      }
-      if (drafts.size >= 8) return;
-      const row = document.createElement("div");
-      row.className = "scenario-row";
-      const label = document.createElement("label");
-      label.textContent = `${item.name}: ${item.version} → versión para probar`;
-      let control;
-      if (item.product_key === "php" || item.name === "Botones") {
-        control = document.createElement("select");
-        const options = item.name === "Botones"
-          ? [[item.version, `Mantener ${item.version}`], ["4.5", "Edición para Moodle 4.5 · 2025110405"]]
-          : [[item.version, `Mantener ${item.version}`],
-            ...[...phpSelect.options].filter((option) => option.value !== item.version)
-              .map((option) => [option.value, option.textContent])];
-        for (const [value, text] of options) {
-          const option = document.createElement("option");
-          option.value = value;
-          option.textContent = text;
-          control.append(option);
-        }
-      } else {
-        control = document.createElement("input");
-        control.type = "text";
-        control.maxLength = 64;
-        control.value = item.version;
-        control.autocomplete = "off";
-        control.spellcheck = false;
-      }
-      control.id = `draft-${item.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
-      label.htmlFor = control.id;
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "secondary-button";
-      remove.textContent = "Quitar";
-      remove.addEventListener("click", () => { drafts.delete(item.id); row.remove(); refresh(); });
-      row.append(label, control, remove);
-      list.append(row);
-      drafts.set(item.id, control);
-      refresh();
-      box.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      control.focus();
-    },
-    changes: getChanges,
-    refresh,
-  };
 };

@@ -35,23 +35,8 @@ h2 { font-size: 1.38rem; letter-spacing: -.035em; margin: 0; }
 .application-components { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .5rem; }
 .application-card .inventory-item { min-width: 0; padding: .65rem .75rem; background: #fff; }
 .application-card .inventory-item > div { min-width: 0; flex: 1; }
-.component-edit { margin: 0 0 0 auto; padding: .4rem .55rem; font-size: .72rem; white-space: nowrap; background: #e5efeb; color: #165f53; }
-.component-edit:hover { background: #d8e8e1; }
-.scenario-editor { margin: .8rem 0; padding: 1rem; border: 1px solid #cde2d8; border-radius: .8rem; background: #f5fbf7; }
-.scenario-editor h3 { margin: 0; font-size: 1rem; }
-.scenario-list { display: grid; gap: .8rem; }
-.scenario-row { display: grid; gap: .35rem; padding: .75rem; border: 1px solid #dce8e3; border-radius: .65rem; background: #fff; }
-.scenario-row button { justify-self: start; margin: .3rem 0 0; padding: .45rem .65rem; font-size: .8rem; }
-.scenario-summary { margin-top: 1rem; padding: .8rem 1rem; border-radius: .7rem; background: #eff6ff; }
-.scenario-summary h3 { margin: 0 0 .4rem; }
-.scenario-summary ul { margin: .2rem 0 .5rem; }
 .simulation-panel form { max-width: 650px; }
 .simulation-panel .subtle { margin-bottom: .9rem; }
-.server-group { border: 1px solid #dce8e3; border-radius: .85rem; padding: .8rem; background: #fbfdfc; }
-.server-group h3 { margin: .15rem .15rem .7rem; color: #126f63; font-size: 1rem; }
-.system-group { display: grid; gap: .45rem; margin-top: .7rem; }
-.system-group h4 { margin: 0 .15rem; color: #526870; font-size: .82rem; }
-.system-group .inventory-item { padding: .65rem .75rem; background: #fff; }
 .inventory-item { display: flex; align-items: center; gap: .8rem; padding: .9rem; background: #f8faf9; border: 1px solid #e9efec; border-radius: .7rem; }
 .item-icon { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; flex: none; border-radius: .6rem; background: #e3f2ec; color: #116957; font-weight: 800; }
 .item-name { font-weight: 700; }
@@ -127,9 +112,6 @@ button:disabled { opacity: .55; cursor: wait; }
 .impact-footer { margin-top: 1.8rem !important; padding-top: .9rem; border-top: 1px solid #e2e9e6; color: #63757d; font-size: .85rem; }
 .notice { color: #5f737b; font-size: .82rem; line-height: 1.5; margin: 1.35rem 0; }
 footer { border-top: 1px solid #dfe8e5; color: #708188; font-size: .78rem; padding: 1.3rem 5vw; text-align: center; }
-.private-hero { padding-bottom: 2.5rem; }
-.auth-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.4rem; }
-.auth-actions button { gap: 1rem; margin: 0; }
 .secondary-button { background: #e5efeb; color: #165f53; }
 .secondary-button:hover { background: #d8e8e1; }
 .private-alerts-panel { margin-top: 1.25rem; }
