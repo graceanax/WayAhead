@@ -24,6 +24,88 @@ function impactCard(title, detail, kind, url) {
   return card;
 }
 
+function downloadImpactReport(data) {
+  const report = document.implementation.createHTMLDocument("Informe de simulación · WayAhead");
+  report.documentElement.lang = "es";
+  const style = report.createElement("style");
+  style.textContent = "body{font:16px/1.5 system-ui,sans-serif;max-width:850px;margin:40px auto;padding:0 24px;color:#172b36}h1{color:#126f63}h2{margin-top:32px;border-bottom:1px solid #cbd8d4;padding-bottom:6px}li{margin:8px 0}a{color:#126f63}small{color:#526870}.notice{background:#fff7e6;padding:12px;border-radius:8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd8d4;padding:8px;text-align:left;vertical-align:top}@media print{body{margin:0;max-width:none}a{overflow-wrap:anywhere}}";
+  report.head.append(style);
+  const add = (parent, tag, value) => {
+    const item = report.createElement(tag);
+    item.textContent = value;
+    parent.append(item);
+    return item;
+  };
+  const link = (parent, url, label) => {
+    if (typeof url !== "string" || !url.startsWith("https://")) return;
+    const anchor = add(parent, "a", label);
+    anchor.href = url;
+    anchor.rel = "noopener noreferrer";
+  };
+  add(report.body, "h1", "Informe de simulación · WayAhead");
+  add(report.body, "small", `Generado el ${new Date().toLocaleString("es-GT")} · Inventario sin cambios`);
+  add(report.body, "p", `Servidor: ${data.scope?.server_alias || "No indicado"}. Aplicaciones relacionadas: ${(data.scope?.affected_system_aliases || []).join(", ") || "No indicadas"}.`);
+  add(report.body, "p", `Resultado: ${data.result === "blocked" ? "Hay bloqueos" : data.result === "unknown" ? "Faltan comprobaciones" : "Sin conflictos conocidos"}.`);
+  add(report.body, "p", "Este informe orienta una prueba. No confirma que sea seguro actualizar en producción.").className = "notice";
+  add(report.body, "h2", "Versiones probadas");
+  const versions = add(report.body, "ul", "");
+  for (const item of [data, ...(data.scenario_changes || [])]) {
+    add(versions, "li", `${item.target_name || item.name || "Componente"}: ${item.current_version} → ${item.target_version}`);
+  }
+  if (data.compatibility?.length) {
+    add(report.body, "h2", "Compatibilidad por componente");
+    const table = report.createElement("table");
+    const header = table.insertRow();
+    for (const title of ["Componente", "Resultado", "Requisito", "Qué comprobar"]) add(header, "th", title);
+    for (const item of data.compatibility) {
+      const row = table.insertRow();
+      for (const value of [item.name + " " + item.version, item.status,
+                           (item.requirements || []).join("; "), item.action]) add(row, "td", value || "");
+      link(row.cells[2], item.reference, "Fuente ↗");
+    }
+    report.body.append(table);
+  }
+  for (const [title, issues] of [["Bloqueos", data.blockers], ["Comprobaciones pendientes", data.unknowns]]) {
+    if (!issues?.length) continue;
+    add(report.body, "h2", title);
+    const list = add(report.body, "ul", "");
+    for (const item of issues) {
+      const entry = add(list, "li", item.reason + " ");
+      link(entry, item.reference, "Consultar fuente ↗");
+    }
+  }
+  if (data.action_report?.ai_research) {
+    const research = data.action_report.ai_research;
+    add(report.body, "h2", "Análisis documental preparado con Amazon Bedrock");
+    add(report.body, "p", `Preparado el ${research.prepared_on} para el ejemplo. La IA no inspeccionó el servidor.`);
+    const findings = add(report.body, "ul", "");
+    for (const finding of research.findings) {
+      const entry = add(findings, "li", finding.text + " ");
+      for (const id of finding.source_ids) link(entry, research.sources[id], "Fuente ↗ ");
+    }
+  }
+  add(report.body, "h2", "Cómo proceder");
+  const steps = add(report.body, "ol", "");
+  for (const step of data.action_report?.steps || data.actions || []) {
+    const entry = add(steps, "li", typeof step === "string" ? step : `${step.title}. ${step.detail || ""} `);
+    if (typeof step === "string") continue;
+    for (const guide of step.guides || [{ url: step.source_url, label: step.source_label || "Fuente" }]) {
+      link(entry, guide.url, `${guide.label} ↗ `);
+    }
+    link(entry, step.alternative_url, "Alternativa ↗");
+  }
+  const content = "<!doctype html>\n" + report.documentElement.outerHTML;
+  const url = URL.createObjectURL(new Blob([content], { type: "text/html;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  const alias = (data.scope?.server_alias || "simulacion").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 40);
+  anchor.href = url;
+  anchor.download = `WayAhead-${alias}-${new Date().toISOString().slice(0, 10)}.html`;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function dependencyMap(inventory, data, proposed) {
   const byId = new Map(inventory.components.map(item => [item.id, item]));
   const section = impactElement("section", "dependency-map");
@@ -248,4 +330,8 @@ window.renderWayAheadImpact = function renderWayAheadImpact(box, data, planBox, 
   const source = impactLink(data.version_source?.url, `Versión de destino publicada · consultada el ${data.version_source?.consulted_on}`);
   if (source) footer.append(document.createTextNode(" "), source);
   destination.append(footer);
+  const download = impactElement("button", "secondary-button", "Descargar informe");
+  download.type = "button";
+  download.addEventListener("click", () => downloadImpactReport(data));
+  destination.append(download, impactElement("p", "impact-help", "El informe se guarda como HTML en tu equipo. Puedes abrirlo y usar Imprimir para guardarlo como PDF."));
 };

@@ -1,4 +1,5 @@
 import json
+from hashlib import sha256
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -208,8 +209,12 @@ class DemoTests(unittest.TestCase):
                   "4bp8fmc3rqscc71ehqnqidgtjk",
                   "https://wayahead-demo.auth.us-east-2.amazoncognito.com")
             with ZipFile(output) as archive:
-                self.assertEqual({"demo.html", "preview.bundle.js", "demo-example.json", "index.html", "app.js", "inventory-view.js", "impact.js", "styles.css", "private.html", "private.bundle.js", "inventory-template.csv", "config.js", "private-config.js", "customHttp.yml"}, set(archive.namelist()))
+                self.assertEqual({"demo.html", "preview.bundle.js", "demo-example.json", "index.html", "app.js", "inventory-view.js", "impact.js", "styles.css", "favicon.svg", "private.html", "private.bundle.js", "inventory-template.csv", "config.js", "private-config.js", "customHttp.yml"}, set(archive.namelist()))
                 demo = archive.read("demo.html").decode()
+                template_version = sha256(archive.read("inventory-template.csv")).hexdigest()[:12]
+                template_link = f'/inventory-template.csv?v={template_version}'
+                self.assertIn(template_link, demo)
+                self.assertIn(template_link, archive.read("private.html").decode())
                 self.assertIn("/preview.bundle.js", demo)
                 for private in ["/private-config.js", "private.bundle.js", "Cognito", "delete-inventory", "csv-import"]:
                     self.assertNotIn(private, demo)

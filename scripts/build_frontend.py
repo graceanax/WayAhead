@@ -1,6 +1,7 @@
 """Prepara los archivos estáticos de la demo para Amplify."""
 import argparse
 from datetime import date
+from hashlib import sha256
 from backend.services.alerts import build_support_alerts
 from backend.services.demo import get_demo_inventory
 import json
@@ -15,7 +16,7 @@ API_URL = re.compile(r"https://[a-z0-9]+\.execute-api\.[a-z0-9-]+\.amazonaws\.co
 ISSUER_URL = re.compile(r"https://cognito-idp\.[a-z0-9-]+\.amazonaws\.com/[a-z0-9-]+_[A-Za-z0-9]+")
 COGNITO_URL = re.compile(r"https://[a-z0-9-]+\.auth\.[a-z0-9-]+\.amazoncognito\.com")
 CLIENT_ID = re.compile(r"[a-z0-9]{20,40}")
-FILES = ("index.html", "app.js", "inventory-view.js", "impact.js", "styles.css", "private.html", "private.bundle.js", "preview.bundle.js", "inventory-template.csv")
+FILES = ("index.html", "app.js", "inventory-view.js", "impact.js", "styles.css", "favicon.svg", "private.html", "private.bundle.js", "preview.bundle.js", "inventory-template.csv")
 
 def demo_page():
     """Reutiliza la interfaz sin incluir Cognito ni los controles de escritura."""
@@ -67,11 +68,16 @@ def build(output, api_url, private_api, authority, client_id, cognito_domain):
         "        value: DENY\n"
     )
     output = Path(output)
+    template_version = sha256((FRONTEND / "inventory-template.csv").read_bytes()).hexdigest()[:12]
+    template_link = f'/inventory-template.csv?v={template_version}'
     with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
-        archive.writestr("demo.html", demo_page())
+        archive.writestr("demo.html", demo_page().replace('/inventory-template.csv', template_link))
         archive.writestr("demo-example.json", json.dumps(demo_example(), ensure_ascii=False))
         for name in FILES:
-            archive.write(FRONTEND / name, name)
+            if name == "private.html":
+                archive.writestr(name, (FRONTEND / name).read_text(encoding="utf-8").replace('/inventory-template.csv', template_link))
+            else:
+                archive.write(FRONTEND / name, name)
         archive.writestr("config.js", "window.WAY_AHEAD_DEMO_API_BASE = " + json.dumps(api_url) + ";\n")
         archive.writestr("private-config.js", "window.WAY_AHEAD_PRIVATE_CONFIG = " + json.dumps({
             "demoApi": api_url,

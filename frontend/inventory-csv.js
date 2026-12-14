@@ -47,7 +47,11 @@ export function parseInventoryCsv(text) {
   const [header, ...rows] = parsed.data;
   if (!header || header.length !== CSV_HEADERS.length ||
       !header.every((value, index) => value === CSV_HEADERS[index])) {
-    throw new Error("Los encabezados no coinciden con la plantilla reducida.");
+    const column = CSV_HEADERS.findIndex((value, index) => header?.[index] !== value);
+    const detail = column >= 0
+      ? ` En la columna ${column + 1} se esperaba "${CSV_HEADERS[column]}" y aparece "${String(header?.[column] ?? "vacía").slice(0, 40)}".`
+      : ` Se esperaban ${CSV_HEADERS.length} columnas y se encontraron ${header?.length ?? 0}.`;
+    throw new Error(`Los encabezados no coinciden con la plantilla reducida.${detail} Descarga la plantilla de nuevo.`);
   }
   if (!rows.length || rows.length > MAX_ROWS) {
     throw new Error("El CSV debe tener entre 1 y 500 filas.");

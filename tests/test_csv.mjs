@@ -23,7 +23,7 @@ test("acepta comas dentro de un alias entre comillas", () => {
 });
 
 test("rechaza encabezados duplicados y fórmulas", () => {
-  assert.throws(() => parseInventoryCsv(template.replace("target_id", "source_id")), /encabezados/);
+  assert.throws(() => parseInventoryCsv(template.replace("target_id", "source_id")), /columna 11.*target_id/);
   assert.throws(() => parseInventoryCsv(template.replace("demo-lms", "=1+1")), /valor inválido/);
 });
 
